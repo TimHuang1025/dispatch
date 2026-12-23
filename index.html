@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'sha256-S6U0tBDmqof+TLsY75Gx06f+5WwYXbvmEBcTN+73oCI='; worker-src 'self'; manifest-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https://api.github.com; object-src 'none'; base-uri 'self'; form-action 'self'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'sha256-6WVSt213YCy7QihIjP39zBhPireyDnzCnfeBSmW/LCc='; worker-src 'self'; manifest-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https://api.github.com; object-src 'none'; base-uri 'self'; form-action 'self'">
   <meta name="referrer" content="no-referrer">
   <meta name="robots" content="noindex, nofollow">
   <meta name="theme-color" content="#e8ebf0" media="(prefers-color-scheme: light)">
@@ -439,7 +439,7 @@ img.icon { background: none; }
   const isLive = t => t.state === "running" || t.state === "queued";
   const isNeed = t => !t.accepted && t.state === "done";
   const isFail = t => !t.accepted && t.state === "failed";
-  const tagOf = t => t.accepted ? ["ok", "没问题了"] : t.state === "queued" ? ["run", "马上开始"] : t.state === "running" ? ["run", "在做"]
+  const tagOf = t => t.accepted ? ["ok", "没问题了"] : t.state === "queued" ? ["run", t.activity ? "等重试" : "马上开始"] : t.state === "running" ? ["run", "在做"]
     : t.state === "failed" ? ["fail", "没做成"] : t.state === "stopped" ? ["off", "已停止"] : t.ask ? ["wait", "要你定"] : ["wait", "等你测"];
   const nameOf = m => state.models[m] || m || "模型未知";
   const who = x => nameOf(x.model) + (x.effort ? ` ${x.effort}` : "");
@@ -625,6 +625,7 @@ img.icon { background: none; }
         const ol = el("ol", "steps"); for (const s of t.steps || [{ s: "doing", t: "看项目、拆步骤" }]) ol.append(add(el("li", s.s), el("span", "", s.t), s.s === "doing" && t.activity && el("small", "dots", t.activity)));
         n.append(ol);
       }
+      if (last && t.state === "queued" && t.activity) n.append(el("p", "hint", t.activity));
       if (r.report) n.append(rich(r.card ? opening(r.report) : r.report)); if (r.card) n.append(playtest(r.card), fold(t.id + r.n + "r", "完整报告", rich(r.report)));
       if (r.shots?.length) n.append(gallery(r.shots));
       if (r.warn) n.append(el("p", "warn", r.warn));
