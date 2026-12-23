@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'sha256-1z+26iLL5XLLCnHnLbf6CWexf6twPKWsuoC0+vKv454='; worker-src 'self'; manifest-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https://api.github.com; object-src 'none'; base-uri 'self'; form-action 'self'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'sha256-R7DBn6qqJ1EGrZJvS5NWkANbDoQEplzouXouYYYD6lw='; worker-src 'self'; manifest-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https://api.github.com; object-src 'none'; base-uri 'self'; form-action 'self'">
   <meta name="referrer" content="no-referrer">
   <meta name="robots" content="noindex, nofollow">
   <meta name="theme-color" content="#e8ebf0" media="(prefers-color-scheme: light)">
@@ -49,9 +49,7 @@ ol, ul { list-style: none; }
 /* frame: the phone shows one side at a time */
 .app { height: 100dvh; display: grid; grid-template: minmax(0, 1fr) auto / minmax(0, 1fr); }
 .left, .panel { min-height: 0; min-width: 0; display: flex; flex-direction: column; }
-.board { flex: 1; min-height: 0; overflow-y: auto; padding: 0 16px 24px; }
-.top { display: flex; flex-wrap: wrap; gap: 0 20px; padding: calc(env(safe-area-inset-top) + 18px) 20px 16px; font-size: 28px; line-height: 1.25; font-weight: 700; letter-spacing: -.01em; }
-.top .need { color: var(--wait); }
+.board { flex: 1; min-height: 0; overflow-y: auto; padding: calc(env(safe-area-inset-top) + 16px) 16px 20px; }
 .quota { display: flex; gap: 24px; padding: 12px 20px; }
 .meter { flex: 1; font-size: 13px; color: var(--mut); }
 .meter p { display: flex; justify-content: space-between; margin-bottom: 5px; }
@@ -59,50 +57,44 @@ ol, ul { list-style: none; }
 .meter div { height: 4px; border-radius: 2px; background: var(--line); overflow: hidden; }
 .meter i { display: block; height: 100%; border-radius: 2px; background: var(--mut); }
 .meter.high b { color: var(--fail); } .meter.high i { background: var(--fail); }
-.notice { margin: 0 16px 12px; padding: 10px 14px; border-radius: 12px; background: var(--fail-t); color: var(--fail); font-size: 14px; }
+.notice { margin: calc(env(safe-area-inset-top) + 14px) 16px 0; padding: 10px 14px; border-radius: 12px; background: var(--fail-t); color: var(--fail); font-size: 14px; }
 .talk { display: flex; align-items: center; justify-content: space-between; margin: 8px 16px calc(env(safe-area-inset-bottom) + 12px); padding: 14px 18px; border-radius: 24px; background: var(--run); color: var(--on); font-size: 17px; font-weight: 600; }
 .talk b { padding: 1px 9px; border-radius: 9px; background: var(--on); color: var(--run); font-size: 13px; }
 @media (max-width: 999.98px) {
   .app[data-view=board] .panel, .app[data-view=panel] .left, .app[data-view=panel] .talk { display: none; }
 }
 
-/* a project and its conversations */
-.games { display: flex; flex-direction: column; gap: 14px; }
-.card { padding: 8px 0; border-radius: 18px; background: var(--pane); overflow: hidden; }
-.ghead { display: flex; align-items: center; gap: 10px; padding: 8px 20px 4px; }
-.ghead h2 { font-size: 15px; font-weight: 500; color: var(--mut); }
-.icon { flex: none; width: 26px; height: 26px; border-radius: 7px; object-fit: contain; display: grid; place-items: center; background: var(--sunk); font-size: 13px; font-weight: 600; color: var(--mut); }
-.icon.s { width: 22px; height: 22px; border-radius: 6px; }
-.row { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 9px 16px; padding: 12px 20px; }
-.row h3 { font-size: 19px; line-height: 1.35; font-weight: 600; text-wrap: pretty; overflow-wrap: anywhere; }
+/* one conversation = one bar that fills up */
+.games { --row: 92px; display: flex; flex-direction: column; gap: 12px; }
+.row { position: relative; isolation: isolate; flex: none; height: var(--row); display: flex; align-items: center; gap: 16px; padding: 0 22px 0 calc(var(--row) * .18); border-radius: calc(var(--row) * .25); overflow: hidden;
+  background: oklch(94.5% .032 var(--h)); --fill: oklch(83.5% .095 var(--h)); }
+.fill { position: absolute; inset: 0 auto 0 0; z-index: -1; background: var(--fill); }
+.row h3 { flex: 1; min-width: 0; font-size: clamp(18px, calc(var(--row) * .205), 23px); line-height: 1.28; font-weight: 600; text-wrap: balance; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .row h3 a::after { content: ""; position: absolute; inset: 0; }
-.row .bar { grid-column: 1 / -1; margin-bottom: 3px; }
-.row.quiet { grid-template-columns: auto minmax(0, 1fr) auto; padding-block: 9px; }
-.row.quiet h3 { font-size: 16px; font-weight: 400; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.time { font-size: 14px; color: var(--mut); white-space: nowrap; }
+.row .pct { font-size: clamp(25px, calc(var(--row) * .3), 34px); color: inherit; } .row .pct small { font-size: 14px; color: inherit; }
+.row .end { flex: none; font-size: clamp(17px, calc(var(--row) * .19), 21px); font-weight: 600; }
+.row.plan { background: linear-gradient(90deg, oklch(94.5% .032 var(--h)), var(--fill), oklch(94.5% .032 var(--h))); background-size: 200% 100%; }
+.row.wait { background: #d95b00; color: #fff; } .row.fail { background: #c9182b; color: #fff; }
+.row.quiet { --row: 60px; flex: 1 0 100%; background: var(--pane); }
+.row.quiet h3 { font-size: 17px; font-weight: 500; -webkit-line-clamp: 1; } .row.quiet .end { font-size: 14px; font-weight: 400; color: var(--mut); }
+.row.on { box-shadow: 0 0 0 3px var(--bg), 0 0 0 6px var(--ink); }
+.icon { flex: none; width: calc(var(--row) * .6); height: calc(var(--row) * .6); border-radius: calc(var(--row) * .15); object-fit: contain; display: grid; place-items: center; background: oklch(45% .05 var(--h)); font-size: calc(var(--row) * .28); font-weight: 600; color: #fff; }
+img.icon { background: none; }
+@media (prefers-color-scheme: dark) { .row { background: oklch(29% .035 var(--h)); --fill: oklch(46% .09 var(--h)); } .row.plan { background-image: linear-gradient(90deg, oklch(29% .035 var(--h)), var(--fill), oklch(29% .035 var(--h))); } }
 .pct { font-size: 25px; line-height: 1.1; font-weight: 700; color: var(--run); font-variant-numeric: tabular-nums; white-space: nowrap; letter-spacing: -.02em; }
 .pct small { margin-right: 3px; font-size: 13px; font-weight: 400; letter-spacing: 0; color: var(--mut); }
 .tag { flex: none; padding: 4px 13px; border-radius: 15px; font-size: 15px; font-weight: 600; white-space: nowrap; }
 .tag.run { color: var(--run); background: var(--run-t); } .tag.wait { color: var(--wait); background: var(--wait-t); }
 .tag.fail { color: var(--fail); background: var(--fail-t); } .tag.ok { color: var(--ok); background: var(--ok-t); } .tag.off { color: var(--mut); background: var(--sunk); }
 .more { padding: 4px 0 0; font-size: 14px; color: var(--run); }
-.rest { display: flex; flex-wrap: wrap; gap: 4px 20px; margin-top: 14px; }
-.rest > button { height: 38px; padding: 0 4px; font-size: 15px; color: var(--run); }
+.rest { display: flex; flex-wrap: wrap; gap: 8px 20px; margin-top: 10px; }
+.rest > button { height: 38px; padding: 0 6px; font-size: 16px; color: var(--run); }
 .rest .fold-all { margin-right: auto; color: var(--mut); }
 .rest .fold-all::after { content: "›"; display: inline-block; margin-left: 8px; } .rest .fold-all.open::after { transform: rotate(90deg); }
-.rest .card { flex-basis: 100%; }
 
-/* progress: one block per step the worker planned */
-.bar { display: flex; gap: 3px; height: 6px; }
-.bar i { flex: 1; border-radius: 3px; background: var(--line); }
-.bar i.done { background: var(--run); }
-.bar i.doing { background: linear-gradient(90deg, var(--run) 50%, var(--line) 50%); }
-.bar.guess { gap: 0; border-radius: 3px; background: var(--line); overflow: hidden; }
-.bar.guess i { flex: none; border-radius: 0; background: var(--run); opacity: .5; }
-.bar.plan i { background: linear-gradient(90deg, var(--line), var(--run-t), var(--line)); background-size: 200% 100%; }
 @media (prefers-reduced-motion: no-preference) {
-  .bar i.doing, .steps .doing::before { animation: work 1.8s ease-in-out infinite; }
-  .bar.plan i { animation: plan 2s linear infinite; }
+  .steps .doing::before { animation: work 1.8s ease-in-out infinite; }
+  .row.plan { animation: plan 2.4s linear infinite; }
   .pop:not([hidden]) { animation: rise .16s cubic-bezier(.2, .8, .3, 1); }
 }
 @keyframes work { 50% { opacity: .4; } }
@@ -207,14 +199,12 @@ ol, ul { list-style: none; }
 @media (min-width: 1000px) {
   .app { zoom: var(--z); height: calc(100dvh / var(--z)); grid-template: minmax(0, 1fr) / minmax(380px, 31fr) minmax(0, 69fr); }
   .talk { display: none; }
-  .top { padding: 28px 32px 18px; font-size: 32px; }
-  .notice { margin: 0 24px 14px; }
-  .board { padding: 0 24px 12px; }
-  .quota { padding: 14px 32px 24px; }
-  .row { margin: 0 8px; padding-inline: 12px; border-radius: 12px; }
-  .row:hover { background: var(--sunk); }
-  .row.on { background: var(--run-t); }
-  .ghead h2 button:hover, .rest .fold-all:hover { color: var(--run); }
+  .notice { margin: 24px 28px 0; }
+  .board { padding: 28px 28px 12px; }
+  .games { --row: clamp(66px, calc((100dvh / var(--z) - 190px) / var(--n) - 12px), 112px); }   /* many conversations: every bar gets a little lower, so all stay in sight */
+  .quota { padding: 14px 34px 26px; }
+  .row:hover { filter: brightness(.97); }
+  .rest .fold-all:hover, .who p button:hover { color: var(--run); }
   .panel { margin: 14px 14px 14px 0; border-radius: 22px; overflow: hidden; }
   .phead { padding: 14px 20px; }
   .who h2 { font-size: 19px; }
@@ -224,7 +214,8 @@ ol, ul { list-style: none; }
   .box textarea { min-height: 128px; padding: 10px 14px; }
   .pop { left: 20px; right: 20px; }
 }
-@media (min-width: 1000px) and (max-height: 820px) { .box textarea { min-height: 96px; } .top { padding-block: 18px 12px; font-size: 28px; } .row { padding-block: 8px; } .ghead { padding-top: 5px; } .games { gap: 10px; } }
+@media (min-width: 1000px) and (max-height: 820px) { .box textarea { min-height: 96px; } .board { padding-top: 16px; } .quota { padding-bottom: 16px; } }
+#bproject { --row: 36px; --h: 255; }
 </style>
   <title>总管</title>
 </head>
@@ -232,7 +223,6 @@ ol, ul { list-style: none; }
   <main id="gate" class="gate"><p>正在载入…</p></main>
   <div id="app" class="app" data-view="board" hidden>
     <div class="left">
-      <h1 id="sum" class="top"></h1>
       <p id="notice" class="notice" role="status" hidden></p>
       <section id="board" class="board" aria-label="所有对话">
         <div id="games" class="games"></div>
@@ -448,15 +438,10 @@ ol, ul { list-style: none; }
   const tag = ([tone, text]) => el("span", "tag " + tone, text);
   const link = (href, cls, text) => { const a = el("a", cls, text); a.href = href; if (/^https/.test(href)) { a.target = "_blank"; a.rel = "noopener"; } return a; };
   const add = (n, ...kids) => { n.append(...kids.filter(k => k != null && k !== false)); return n; };
-  function icon(g, small) {
-    const cls = "icon" + (small ? " s" : "");
+  function icon(g) {
+    const cls = "icon";
     if (!icons[g.key]) return el("span", cls, g.name[0]);
     const i = el("img", cls); i.src = "data:image/png;base64," + icons[g.key]; i.alt = ""; return i;
-  }
-  function bar(x) {
-    if (x.steps?.length) { const b = el("div", "bar"); for (const s of x.steps) b.append(el("i", s.s === "todo" ? "" : s.s)); return b; }
-    if (x.guess != null) { const b = el("div", "bar guess"), i = el("i"); i.style.width = x.guess + "%"; b.append(i); return b; }
-    return add(el("div", "bar plan"), el("i"));
   }
   function pct(value, guess) { const n = el("span", "pct"); if (value == null) return el("span", "tag run", "拆步骤"); if (guess) n.append(el("small", "", "约")); n.append(value + "%"); return n; }
 
@@ -470,20 +455,16 @@ ol, ul { list-style: none; }
     const used = q.resets < Date.now() ? 0 : q.used, low = used >= 80, n = el("div", "meter" + (low ? " high" : "")), i = el("i"); i.style.width = Math.min(100, used) + "%"; n.title = `${day(q.resets)} 重置`;
     return add(n, add(el("p"), el("span", "", q.who + " 本周" + (low ? `，${new Date(q.resets).getDate()}日重置` : "")), el("b", "", used + "%")), add(el("div"), i));
   }
-  // The left side answers two questions: what waits for the user, and how far is the rest. A name, a number, a bar. Nothing else.
+  // One conversation = one bar that fills up. Orange waits for the user, red went wrong, any other colour is the project's own.
+  const HUES = [33, 80, 145, 195, 305, 355, 275];
   function drawBoard() {
-    const groups = [...state.games, ...(state.convs.some(c => !c.project) ? [{ key: null, name: "其他" }] : [])].map(g => ({ g, ...mineOf(g.key) }));
-    const count = k => groups.reduce((n, x) => n + x[k].length, 0), wait = count("need") + count("fail"), sum = [];
-    if (wait) sum.push(el("span", "need", `${wait} 个等你`)); if (count("live")) sum.push(el("span", "", `${count("live")} 个在跑`));
-    $("#sum").replaceChildren(...sum.length ? sum : ["都停着"]);
-    document.title = wait ? `（${wait}）总管` : "总管";
-
-    const hot = groups.map(x => ({ g: x.g, rows: [...x.need, ...x.fail, ...x.live], due: x.need.length + x.fail.length > 0 })).filter(x => x.rows.length).sort((a, b) => b.due - a.due);
-    $("#games").replaceChildren(...hot.map(x => add(el("section", "card"), add(el("div", "ghead"), icon(x.g), add(el("h2"), x.g.branch ? act(x.g.name, () => toProject(x.g.key)) : x.g.name)), ...x.rows.map(row))));
-
-    const rest = groups.flatMap(x => [...x.idle, ...x.old]).sort((a, b) => stamp(b) - stamp(a)), open = !hot.length || opened.has("rest") || rest.some(x => x.id === view().id);
-    $("#rest").replaceChildren(...rest.length ? [act(`停着的 ${rest.length} 个`, () => { opened.has("rest") ? opened.delete("rest") : opened.add("rest"); drawBoard(); }, "fold-all" + (open ? " open" : ""))] : [],
-      act("＋ 新项目", newGame), ...canPush ? [act("做完提醒我", subscribe)] : [], ...open ? [add(el("div", "card"), ...rest.map(row))] : []);
+    const groups = [...state.games, { key: null, name: "其他" }].map(g => mineOf(g.key)), all = k => groups.flatMap(x => x[k]);
+    const due = [...all("need"), ...all("fail")], hot = [...due, ...all("live")], rest = [...all("idle"), ...all("old")].sort((a, b) => stamp(b) - stamp(a));
+    const open = !hot.length || opened.has("rest") || rest.some(x => x.id === view().id);
+    document.title = due.length ? `（${due.length}）总管` : "总管";
+    $("#games").style.setProperty("--n", hot.length || 1); $("#games").replaceChildren(...hot.map(row));
+    $("#rest").replaceChildren(...rest.length ? [act(`停着的 ${rest.length} 个`, () => { opened.has("rest") ? opened.delete("rest") : opened.add("rest"); drawBoard(); $("#board").scrollTop = opened.has("rest") ? 1e9 : 0; }, "fold-all" + (open ? " open" : ""))] : [],
+      act("＋ 新项目", newGame), ...canPush ? [act("做完提醒我", subscribe)] : [], ...open ? rest.map(row) : []);
     $("#quota").replaceChildren(...state.quota.map(q => meter(q)));
     const chat = state.messages[state.messages.length - 1];
     $("#unread").hidden = !chat || chat.who === "me" || chat.id <= (localStorage.getItem(LS_READ) || "");
@@ -491,10 +472,12 @@ ol, ul { list-style: none; }
   const isTask = x => !!x.rounds, isOn = x => isTask(x) ? x.state === "running" : x.busy, stamp = x => isTask(x) ? x.updated : x.at || 0;
   const isQuiet = x => isTask(x) ? !isLive(x) && !isNeed(x) && !isFail(x) : !x.busy && !x.waiting;
   function row(x) {
-    const task = isTask(x), on = isOn(x), quiet = isQuiet(x), n = el("div", "row" + (quiet ? " quiet" : "") + (view().id === x.id ? " on" : ""));
-    return add(n, quiet && icon(game(x.project ?? null), true), add(el("h3"), link(`#${task ? "task" : "conv"}/${x.id}`, "", task ? x.title : x.name)),
-      on ? (task || x.pct != null ? pct(x.pct, !task) : tag(["run", "在做"])) : quiet ? el("span", "time num", ago(stamp(x))) : tag(task ? tagOf(x) : ["wait", "在问你"]),
-      on && bar(task ? x : { guess: x.pct ?? undefined }));
+    const task = isTask(x), on = isOn(x), g = game(x.project ?? null), at = state.games.indexOf(g), name = task ? x.title : x.name;
+    const [tone, word] = isQuiet(x) ? ["quiet", ago(stamp(x))] : on ? ["run", x.pct != null ? "" : task ? "拆步骤" : "在做"] : task ? tagOf(x) : ["wait", "在问你"];
+    const n = el("div", `row ${tone}${on && x.pct == null ? " plan" : ""}${view().id === x.id ? " on" : ""}`), a = link(`#${task ? "task" : "conv"}/${x.id}`, "", name);
+    n.style.setProperty("--h", at < 0 ? 255 : HUES[at % HUES.length]); a.title = `${g.name} · ${name}`;
+    if (on && x.pct != null) { const f = el("i", "fill"); f.style.width = x.pct + "%"; n.append(f); }
+    return add(n, icon(g), add(el("h3"), a), word ? el("span", "end num", word) : pct(x.pct, !task));
   }
   async function accept(t, b) {
     b.disabled = true;
@@ -527,15 +510,15 @@ ol, ul { list-style: none; }
     back.innerHTML = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg><span>总管</span>';
     if (v.k === "chat") return wide() ? [] : [back];
     const x = t || c, name = t ? t.title : c ? c.name : "";
-    const sub = t ? [g.name, who(t), t.state === "running" ? `已做 ${span(Date.now() - t.started)}` : ago(t.updated), t.branch !== g.branch && `推到 ${t.branch}`]
-      : c ? [g.name, nameOf(c.model), c.at && ago(c.at)] : [];
+    const sub = t ? [who(t), t.state === "running" ? `已做 ${span(Date.now() - t.started)}` : ago(t.updated), t.branch !== g.branch && `推到 ${t.branch}`]
+      : c ? [nameOf(c.model), c.at && ago(c.at)] : [];
     const right = el("div", "acts");
     if (x && isOn(x) && (t || c.pct != null)) right.append(pct(x.pct, !t)); else if (x && !isQuiet(x)) right.append(tag(t ? tagOf(t) : ["wait", "在问你"]));
     if (t && isNeed(t) && !t.ask) right.append(act("没问题", e => accept(t, e.target), "btn main"));
     if (t && isLive(t)) right.append(stopButton(t));
     if (t && (t.state === "failed" || t.state === "stopped")) right.append(act("接着做", () => say({ op: "reply", task: t.id, text: "接着做完。" }), "btn"));
     const line = x && isOn(x) && el("div", "edge"); if (line) { const i = el("i"); i.style.width = (x.pct ?? 0) + "%"; line.append(i); }
-    return [back, add(el("div", "who"), el("h2", "", name), el("p", "num", sub.filter(Boolean).join(" · "))), right, line].filter(Boolean);
+    return [back, add(el("div", "who"), el("h2", "", name), add(el("p", "num"), g.branch ? act(g.name, () => toProject(g.key)) : g.name, sub.filter(Boolean).map(x => " · " + x).join(""))), right, line].filter(Boolean);
   }
 
   /* ------------------------------------------------ where the user writes */
@@ -559,7 +542,7 @@ ol, ul { list-style: none; }
   function choose(part) {
     Object.assign(pick, part); if (!levels().includes(pick.effort)) pick.effort = "";
     const p = $("#bproject"), g = game(pick.project); p.hidden = aim.op !== "say" || !pick.project;       // only there once a project's name was clicked
-    if (!p.hidden) { p.replaceChildren(icon(g, true), g.name, el("i", "", "×")); p.setAttribute("aria-label", `只对${g.name}说，点一下取消`); }
+    if (!p.hidden) { p.replaceChildren(icon(g), g.name, el("i", "", "×")); p.setAttribute("aria-label", `只对${g.name}说，点一下取消`); }
     $("#bmodel").firstElementChild.textContent = nameOf(pick.model) + (levels().length ? ` · ${pick.effort || "默认 effort"}` : "");
   }
   // A small window over the box: every version and its effort levels at once.
