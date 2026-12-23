@@ -203,46 +203,35 @@
     return { live: [...tasks.filter(isLive), ...convs.filter(c => c.busy)], need: [...tasks.filter(isNeed), ...convs.filter(c => c.waiting && !c.busy)], fail: tasks.filter(isFail),
       idle: convs.filter(c => !c.busy && !c.waiting), old: tasks.filter(t => !isLive(t) && !isNeed(t) && !isFail(t)) };
   };
-  function meter(name, q) {
-    const used = q.resets < Date.now() ? 0 : q.used, n = el("div", "meter" + (used >= 80 ? " high" : "")), i = el("i"); i.style.width = Math.min(100, used) + "%";
-    return add(n, add(el("p"), el("span", "", name), el("b", "", used + "%")), add(el("div"), i));
+  function meter(q) {                // when it runs low, the day it comes back matters too
+    const used = q.resets < Date.now() ? 0 : q.used, low = used >= 80, n = el("div", "meter" + (low ? " high" : "")), i = el("i"); i.style.width = Math.min(100, used) + "%"; n.title = `${day(q.resets)} 重置`;
+    return add(n, add(el("p"), el("span", "", q.who + " 本周" + (low ? `，${new Date(q.resets).getDate()}日重置` : "")), el("b", "", used + "%")), add(el("div"), i));
   }
+  // The left side answers two questions: what waits for the user, and how far is the rest. A name, a number, a bar. Nothing else.
   function drawBoard() {
     const groups = [...state.games, ...(state.convs.some(c => !c.project) ? [{ key: null, name: "其他" }] : [])].map(g => ({ g, ...mineOf(g.key) }));
-    const count = k => groups.reduce((n, x) => n + x[k].length, 0), sum = [];
-    for (const [k, text] of [["need", " 个等你"], ["fail", " 个没做成"], ["live", " 个在跑"]]) if (count(k)) sum.push(el("span", k, count(k) + text));
+    const count = k => groups.reduce((n, x) => n + x[k].length, 0), wait = count("need") + count("fail"), sum = [];
+    if (wait) sum.push(el("span", "need", `${wait} 个等你`)); if (count("live")) sum.push(el("span", "", `${count("live")} 个在跑`));
     $("#sum").replaceChildren(...sum.length ? sum : ["都停着"]);
-    document.title = count("need") ? `（${count("need")}）总管` : "总管";
+    document.title = wait ? `（${wait}）总管` : "总管";
 
-    // One card for each project. What needs the user or runs comes first; each card goes into the shortest column.
-    const hot = x => x.live.length + x.need.length + x.fail.length > 0, all = x => [...x.need, ...x.fail, ...x.live, ...x.idle, ...x.old.slice(0, opened.has("old" + x.g.key) ? 99 : 1)];
-    const list = groups.filter(x => all(x).length).sort((a, b) => hot(b) - hot(a)), tall = x => 64 + all(x).reduce((h, i) => h + (isQuiet(i) ? 50 : 100), 0), room = $("#board");
-    const most = Math.max(1, Math.floor(room.clientWidth / 290)), need = list.reduce((h, x) => h + tall(x), 0) > room.clientHeight * 2 ? 3 : 2;       // two calm columns; a third only when it saves scrolling
-    const cols = Array.from({ length: Math.min(most, need) }, () => ({ n: el("div", "col"), h: 0 }));
-    for (const x of list) {
-      const card = el("section", "card" + (hot(x) ? "" : " calm")), to = cols.reduce((a, b) => b.h < a.h ? b : a);
-      const name = add(el("h2"), x.g.branch ? act(x.g.name, () => toProject(x.g.key)) : x.g.name), more = x.old.length - 1, k = "old" + x.g.key;
-      add(card, add(el("div", "ghead"), icon(x.g), name), ...all(x).map(row), more > 0 && act(opened.has(k) ? "收起" : `还有 ${more} 个做过的`, () => { opened.has(k) ? opened.delete(k) : opened.add(k); drawBoard(); }, "more"));
-      to.n.append(card); to.h += tall(x);
-    }
-    $("#games").replaceChildren(...cols.map(c => c.n));
-    $("#idle").replaceChildren(...groups.filter(x => !hot(x) && x.g.branch).map(x => add(act("", () => toProject(x.g.key), all(x).length ? "small" : ""), icon(x.g, true), x.g.name)), act("＋ 新项目", newGame), ...canPush ? [act("做完提醒我", subscribe)] : []);
-    $("#quota").replaceChildren(...state.quota.map(q => add(meter(`${q.who} ${q.span}`, q), el("small", "num", q.resets > Date.now() ? `${day(q.resets)} 重置` : ""))));
+    const hot = groups.map(x => ({ g: x.g, rows: [...x.need, ...x.fail, ...x.live], due: x.need.length + x.fail.length > 0 })).filter(x => x.rows.length).sort((a, b) => b.due - a.due);
+    $("#games").replaceChildren(...hot.map(x => add(el("section", "card"), add(el("div", "ghead"), icon(x.g), add(el("h2"), x.g.branch ? act(x.g.name, () => toProject(x.g.key)) : x.g.name)), ...x.rows.map(row))));
+
+    const rest = groups.flatMap(x => [...x.idle, ...x.old]).sort((a, b) => stamp(b) - stamp(a)), open = !hot.length || opened.has("rest") || rest.some(x => x.id === view().id);
+    $("#rest").replaceChildren(...rest.length ? [act(`停着的 ${rest.length} 个`, () => { opened.has("rest") ? opened.delete("rest") : opened.add("rest"); drawBoard(); }, "fold-all" + (open ? " open" : ""))] : [],
+      act("＋ 新项目", newGame), ...canPush ? [act("做完提醒我", subscribe)] : [], ...open ? [add(el("div", "card"), ...rest.map(row))] : []);
+    $("#quota").replaceChildren(...state.quota.map(q => meter(q)));
     const chat = state.messages[state.messages.length - 1];
     $("#unread").hidden = !chat || chat.who === "me" || chat.id <= (localStorage.getItem(LS_READ) || "");
   }
-  const firstLine = text => (text || "").trim().split(/\n|(?<=[。！？])/)[0].replace(/[*`#]/g, "").slice(0, 120);
-  const isTask = x => !!x.rounds, isOn = x => isTask(x) ? x.state === "running" : x.busy;
+  const isTask = x => !!x.rounds, isOn = x => isTask(x) ? x.state === "running" : x.busy, stamp = x => isTask(x) ? x.updated : x.at || 0;
   const isQuiet = x => isTask(x) ? !isLive(x) && !isNeed(x) && !isFail(x) : !x.busy && !x.waiting;
-  // One conversation: its name, how far it is, what it is doing now.
   function row(x) {
     const task = isTask(x), on = isOn(x), quiet = isQuiet(x), n = el("div", "row" + (quiet ? " quiet" : "") + (view().id === x.id ? " on" : ""));
-    const now = task ? (on ? x.steps?.find(s => s.s === "doing")?.t || x.activity || "刚开始" : x.state === "queued" ? "马上开始" : firstLine(x.rounds[x.rounds.length - 1]?.report)) : x.about || x.now || "";
-    const time = on && task ? `已做 ${span(Date.now() - x.started)}` : ago(task ? x.updated : x.at || Date.now());
-    const val = on ? (task || x.pct != null ? pct(x.pct, !task) : tag(["run", "在做"])) : quiet ? el("span", "time num", time) : tag(task ? tagOf(x) : ["wait", "在问你"]);
-    add(n, add(el("h3"), link(`#${task ? "task" : "conv"}/${x.id}`, "", task ? x.title : x.name)), val, on && bar(task ? x : { guess: x.pct ?? undefined }), el("p", "now", now));
-    if (!quiet) n.append(task && isNeed(x) && !x.ask ? act("没问题", e => accept(x, e.target), "pass") : el("span", "time num", time));
-    return n;
+    return add(n, quiet && icon(game(x.project ?? null), true), add(el("h3"), link(`#${task ? "task" : "conv"}/${x.id}`, "", task ? x.title : x.name)),
+      on ? (task || x.pct != null ? pct(x.pct, !task) : tag(["run", "在做"])) : quiet ? el("span", "time num", ago(stamp(x))) : tag(task ? tagOf(x) : ["wait", "在问你"]),
+      on && bar(task ? x : { guess: x.pct ?? undefined }));
   }
   async function accept(t, b) {
     b.disabled = true;
