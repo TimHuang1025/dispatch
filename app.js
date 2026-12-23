@@ -208,7 +208,7 @@
 
     const old = Date.now() - state.at > 150000, m = $("#mac"), q = state.quota?.seven_day;
     m.classList.toggle("off", old && looked && Date.now() - looked > 45000);
-    m.replaceChildren(el("i"), el("span", "num", [m.classList.contains("off") ? `Mac 没回应（${ago(state.at)}）` : "Mac 在线", q && `本周额度用了 ${q.used}%`].filter(Boolean).join(" · ")));
+    m.replaceChildren(el("i"), el("span", "num", [m.classList.contains("off") ? `Mac 没回应（${ago(state.at)}）` : old ? `正在更新（现在是${ago(state.at)}的）` : "Mac 在线", q && `本周额度用了 ${q.used}%`].filter(Boolean).join(" · ")));
     const chat = state.messages[state.messages.length - 1];
     $("#unread").hidden = !chat || chat.who === "me" || chat.id <= (localStorage.getItem(LS_READ) || "");
   }
