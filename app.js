@@ -5,7 +5,7 @@
   const OWNER = "TimHuang1025", REPO = "dispatch-data";
   const SUFFIX = new URLSearchParams(location.search).get("branches") === "test" ? "-test" : "";
   const API = `https://api.github.com/repos/${OWNER}/${REPO}`;
-  const LS_TOKEN = "ds.token" + SUFFIX, LS_OUT = "ds.outbox" + SUFFIX, LS_MODEL = "ds.model" + SUFFIX, LS_READ = "ds.read" + SUFFIX, LS_EFFORT = "ds.effort" + SUFFIX, UI = 4;
+  const LS_TOKEN = "ds.token" + SUFFIX, LS_OUT = "ds.outbox" + SUFFIX, LS_MODEL = "ds.model" + SUFFIX, LS_READ = "ds.read" + SUFFIX, LS_EFFORT = "ds.effort" + SUFFIX, LS_DRAFT = "ds.drafts" + SUFFIX, UI = 4;
   const TOKEN_URL = "https://github.com/settings/personal-access-tokens/new?" + new URLSearchParams({
     name: "总管", description: "总管网页：只读写 dispatch-data", expires_in: "none", contents: "write" });
 
@@ -184,7 +184,7 @@
     if (x.guess != null) { const b = el("div", "bar guess"), i = el("i"); i.style.width = x.guess + "%"; b.append(i); return b; }
     return add(el("div", "bar plan"), el("i"));
   }
-  function pct(value, guess) { const n = el("span", "pct"); if (value == null) return el("span", "tag run", "在拆步骤"); if (guess) n.append(el("small", "", "约")); n.append(value + "%"); return n; }
+  function pct(value, guess) { const n = el("span", "pct"); if (value == null) return el("span", "tag run", "拆步骤"); if (guess) n.append(el("small", "", "约")); n.append(value + "%"); return n; }
 
   /* ------------------------------------------------ the board: what runs, what waits for the user, how much quota is left */
   const mineOf = k => {
@@ -198,18 +198,22 @@
     for (const [k, text, tone] of [["live", " 个在跑", "run"], ["need", " 个等你", "wait"], ["fail", " 个没做成", "fail"]]) if (count(k)) sum.push(add(el("span", tone), el("b", "", count(k)), text));
     $("#sum").replaceChildren(...sum.length ? sum : ["现在没有在跑的"]);
 
-    const heat = x => (x.live.length ? 2 : 0) + (x.need.length + x.fail.length ? 1 : 0), on = groups.filter(heat).sort((a, b) => heat(b) - heat(a));
-    $("#games").replaceChildren(...on.map(x => {
-      const n = el("section", "game"), head = link(`#game/${x.g.key ?? "other"}`, "ghead");
-      return add(n, add(head, icon(x.g), el("h2", "", x.g.name)), ...[...x.live, ...x.need, ...x.fail].map(i => row(i)));
+    // Every project is here, always: those with something going on first, else in their own order.
+    const heat = x => x.live.length + x.need.length + x.fail.length > 0;
+    groups.sort((a, b) => heat(b) - heat(a));
+    $("#games").replaceChildren(...groups.map(x => {
+      const { g } = x, r = g.repo, n = el("section", "game" + (heat(x) ? "" : " none")), rows = el("div", "lane");
+      const sub = r ? `${ago(r.at)}推送` : g.key ? "只看，不派活" : "没归到项目";
+      rows.append(...[...x.live, ...x.need, ...x.fail, ...x.idle].map(i => row(i)));
+      if (!rows.childNodes.length) rows.append(el("p", "last", r ? `${ago(r.at)}推送：${r.subject}` : "没有开着的对话"));
+      return add(n, add(link(`#game/${g.key ?? "other"}`, "ghead"), icon(g), add(el("div"), el("h2", "", g.name), el("p", "", sub))), rows);
     }));
-    $("#idle").replaceChildren(...groups.filter(x => !heat(x)).map(x => add(link(`#game/${x.g.key ?? "other"}`), icon(x.g, true), x.g.name)),
-      act("＋ 新项目", () => { location.hash = "#chat"; setTimeout(() => { $("#text").value = "开个新项目，叫"; grow(); $("#text").focus(); }); }));
+    $("#idle").replaceChildren(...groups.filter(x => !heat(x)).map(x => add(link(`#game/${x.g.key ?? "other"}`), icon(x.g, true), x.g.name)), act("＋ 新项目", newGame));
 
-    $("#quota").replaceChildren(...state.quota.map(q => meter(`${q.who} ${q.span}`, q)));
+    $("#quota").replaceChildren(...state.quota.map(q => add(meter(`${q.who} ${q.span}`, q), el("small", "num", q.resets > Date.now() ? `${day(q.resets).replace("月", "/").replace("日", "")} 重置` : ""))));
     const old = Date.now() - state.at > 150000, m = $("#mac"), off = old && looked && Date.now() - looked > 45000;
     m.classList.toggle("off", !!off); m.classList.toggle("old", old);
-    m.replaceChildren(el("i"), off ? `Mac 没回应（${ago(state.at)}）` : old ? "正在更新" : "Mac 在线");
+    m.replaceChildren(el("i"), off ? `Mac 没回应（${ago(state.at)}）` : old ? "正在更新" : "Mac 在线", el("span", "num", !old && state.mac?.cpu != null ? `处理器 ${state.mac.cpu}%` : ""));
     const chat = state.messages[state.messages.length - 1];
     $("#unread").hidden = !chat || chat.who === "me" || chat.id <= (localStorage.getItem(LS_READ) || "");
   }
@@ -217,12 +221,18 @@
     const over = q.resets < Date.now(), used = over ? 0 : q.used, n = el("div", "meter" + (used >= 80 ? " high" : "")), i = el("i"); i.style.width = Math.min(100, used) + "%";
     return add(n, add(el("p"), el("span", "", name), el("b", "", over ? "已重置" : used + "%")), add(el("div"), i));
   }
-  function row(x, more) {         // one line and its bar; `more` adds a line of detail on a project's own page
-    const task = !!x.rounds, n = link(`#${task ? "task" : "conv"}/${x.id}`, "row" + (view().id === x.id ? " on" : "")), l1 = add(el("div", "l1"), el("h3", "", task ? x.title : x.name));
-    const running = task ? x.state === "running" : x.busy;
-    l1.append(running ? (task || x.pct != null ? pct(x.pct, !task) : tag(["run", "在做"])) : tag(task ? tagOf(x) : x.waiting ? ["wait", "在问你"] : ["off", "停着"]));
-    add(n, l1, running && bar(task ? x : { guess: x.pct ?? undefined }));
-    if (more) n.append(el("p", "meta num", (task ? [who(x), x.pushed && `已推到 ${x.pushed.branch}`, running ? `已做 ${span(Date.now() - x.started)}` : ago(x.updated)] : ["电脑上开的", nameOf(x.model), x.at && ago(x.at)]).filter(Boolean).join(" · ")));
+  const firstLine = text => (text || "").trim().split(/\n|(?<=[。！？])/)[0].slice(0, 90);
+  // One conversation = one line. The phone shows name, bar and %; the computer shows every column; `more` is for a project's own page.
+  function row(x, more) {
+    const task = !!x.rounds, running = task ? x.state === "running" : x.busy, quiet = !running && (task ? !isLive(x) && !isNeed(x) && !isFail(x) : !x.waiting);
+    const n = el("div", "row" + (quiet ? " quiet" : "") + (view().id === x.id ? " on" : "")), name = add(el("h3"), link(`#${task ? "task" : "conv"}/${x.id}`, "", task ? x.title : x.name));
+    const now = task ? (running ? x.steps?.find(s => s.s === "doing")?.t || x.activity || "刚开始" : x.state === "queued" ? "" : firstLine(x.rounds[x.rounds.length - 1]?.report)) : x.about || x.now || "";
+    const val = add(el("span", "val"), running ? (task || x.pct != null ? pct(x.pct, !task) : tag(["run", "在做"])) : tag(task ? tagOf(x) : x.waiting ? ["wait", "在问你"] : ["off", "停着"]));
+    if (task && isNeed(x) && !x.ask && !more) val.append(act("没问题", e => accept(x, e.target), "pass"));
+    const when = running && task ? span(Date.now() - x.started) : task ? ago(x.updated) : x.at ? ago(x.at) : "";
+    const what = el("span", "now", now); what.title = now;
+    add(n, name, what, running && bar(task ? x : { guess: x.pct ?? undefined }), val, el("span", "who", task ? who(x) : nameOf(x.model)), el("span", "time num", when));
+    if (more) n.append(el("p", "meta num", [task ? who(x) : `电脑上开的 · ${nameOf(x.model)}`, task && x.pushed && `已推到 ${x.pushed.branch}`, when].filter(Boolean).join(" · ")));
     return n;
   }
   async function accept(t, b) {
@@ -238,7 +248,7 @@
     const t = v.k === "task" && state.tasks.find(x => x.id === v.id), c = v.k === "conv" && state.convs.find(x => x.id === v.id);
     const own = v.k === "game" && (state.games.find(x => x.key === v.id) || game(null)), g = own || game((t || c)?.project ?? null), title = own ? "" : t || c ? g.name : v.k === "status" ? "额度和这台 Mac" : "总管";
     const back = link("#", "back"); back.setAttribute("aria-label", "返回");
-    back.onclick = e => { if (hops) { e.preventDefault(); history.back(); } };
+    back.onclick = e => { if (hops && !wide()) { e.preventDefault(); history.back(); } };
     back.innerHTML = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>';
     $("#phead").replaceChildren(...[back, (t || c) && icon(g, true), el("h2", "", title)].filter(Boolean));
     if (t) body.replaceChildren(...taskView(t));
@@ -247,13 +257,41 @@
     else if (v.k === "status") body.replaceChildren(...statusView());
     else if (v.k === "chat") body.replaceChildren(chatView());
     else body.replaceChildren(el("p", "hint", "这个已经不在了，可能对话在电脑上关掉了。"));
-    $("#composer").hidden = !(t || v.k === "chat" || (c && g.branch));
-    if (fresh) { drafts[shown] = $("#text").value; $("#text").value = drafts[id] || ""; shown = id; body.scrollTop = v.k === "chat" ? 1e9 : 0; shots = []; options(v, t, c); grow(); }
+    if (fresh) { shown = id; body.scrollTop = v.k === "chat" ? 1e9 : 0; }
     else if (v.k === "chat" && atEnd) body.scrollTop = 1e9;
-    $("#text").placeholder = t ? (isLive(t) ? "补充一句，这一轮做完接着做" : t.ask ? "你的决定" : "测完哪里不对，或者还要加什么") : c ? "接着这个对话，要做什么" : "要做什么";
+    $("#composer").classList.toggle("away", !(t || v.k === "chat" || (c && g.branch)));      // the phone only shows it where it makes sense; the computer always
+    aimAt(t ? { op: "reply", id: t.id, t } : c && g.branch ? { op: "adopt", id: c.id, c } : { op: "say", id: "" }, fresh && own && own.branch ? own.key : null);
     if (v.k === "chat" && state.messages.length && (location.hash || wide())) localStorage.setItem(LS_READ, state.messages[state.messages.length - 1].id);
   }
-  const drafts = {}, wide = () => matchMedia("(min-width: 900px)").matches;
+
+  /* ------------------------------------------------ the one place to write: it talks to the manager, or to the line that was clicked */
+  const wide = () => matchMedia("(min-width: 1000px)").matches;
+  const drafts = JSON.parse(localStorage.getItem(LS_DRAFT) || "{}");
+  let aim = null;
+  function aimAt(next, project) {
+    const same = aim && aim.op === next.op && aim.id === next.id; aim = next;
+    if (!same) {
+      $("#text").value = drafts[next.op + next.id] || ""; shots = []; options(next.t, next.c); grow();
+      if (wide()) $("#text").focus({ preventScroll: true });
+    }
+    if (project != null && next.op === "say") choose("project", project);
+    $("#text").placeholder = next.t ? (isLive(next.t) ? "补充一句，这一轮做完接着做" : next.t.ask ? "你的决定" : "测完哪里不对，或者还要加什么") : next.c ? "接着这个对话，要做什么" : wide() ? "要做什么？截图可以直接贴进来" : "要做什么";
+  }
+  function keepDraft() { const k = aim.op + aim.id, v = $("#text").value; if (v) drafts[k] = v; else delete drafts[k]; localStorage.setItem(LS_DRAFT, JSON.stringify(drafts)); }
+  function choose(id, value) { $("#" + id).value = value; if (id === "model") efforts($("#effort").value); fit($("#" + id)); choices(); }
+  function newGame() { if (location.hash !== "#chat") location.hash = wide() ? "" : "#chat"; setTimeout(() => { $("#text").value = "开个新项目，叫"; grow(); $("#text").focus(); }); }
+  function choices() {            // the same three selects, laid out as buttons for the computer
+    const chip = (id, value, ...inside) => { const b = add(act("", () => { choose(id, value); $("#text").focus(); }), ...inside); b.setAttribute("aria-pressed", $("#" + id).value === value); return b; };
+    const { t, c } = aim, line = $("#aim");
+    if (t || c) line.replaceChildren(icon(game((t || c).project ?? null), true), el("b", "", t ? `回「${t.title}」` : `接着「${c.name}」做`), act("改跟总管说", () => { location.hash = ""; }, "off"));
+    else line.replaceChildren(...[...$("#project").options].map(o => o.value ? chip("project", o.value, icon(game(o.value), true), o.textContent) : chip("project", "", "自动认项目")), act("＋ 新项目", newGame, "off"));
+    const all = [...$("#model").options].map(o => o.value), quick = state.families.map(([, ids]) => ids[0]).filter(k => all.includes(k)), now = $("#model").value;
+    const rest = el("select", quick.includes(now) ? "" : "on"); rest.setAttribute("aria-label", "其他版本");
+    rest.append(option("", "其他版本"), ...[...$("#model").children].map(g => { const n = g.cloneNode(true); for (const o of [...n.children]) if (quick.includes(o.value)) o.remove(); return n; }).filter(g => g.children.length));
+    rest.value = quick.includes(now) ? "" : now; rest.onchange = () => { if (rest.value) choose("model", rest.value); };
+    $("#cmodel").replaceChildren(...quick.map(k => chip("model", k, state.models[k])), rest); fit(rest);
+    $("#ceffort").replaceChildren(...[...$("#effort").options].map(o => chip("effort", o.value, o.value || $("#effort").options.length > 1 ? o.textContent : "这个版本不分 effort")));
+  }
   const option = (value, text) => { const o = el("option", "", text); o.value = value; return o; };
   function fill(s, nodes, value) { s.replaceChildren(...nodes); s.value = value; fit(s); }
   const pen = document.createElement("canvas").getContext("2d");
@@ -265,7 +303,7 @@
     const list = state.efforts[$("#model").value] || [];
     fill($("#effort"), [option("", list.length ? "默认" : "不分档"), ...list.map(k => option(k, k))], list.includes(value) ? value : "");
   }
-  function options(v, t, c) {
+  function options(t, c) {
     const models = gpt => state.families.filter(([n]) => gpt || n !== "GPT").map(([n, ids]) => { const g = el("optgroup"); g.label = n; g.append(...ids.map(k => option(k, state.models[k]))); return g; });
     $("#wproject").hidden = !!(t || c);
     fill($("#project"), [option("", "自动认"), ...state.games.filter(g => g.branch).map(g => option(g.key, g.name))], "");
@@ -273,7 +311,7 @@
     else if (c) fill($("#model"), models(false), state.models[c.model] ? c.model : state.default);
     else fill($("#model"), models(true), state.models[model] ? model : state.default);
     efforts(t ? t.effort : c ? "" : localStorage.getItem(LS_EFFORT));
-    drawShots();
+    choices(); drawShots();
   }
   const pending = (k, id) => outbox.filter(m => m.op === k && (m.task || m.conversation) === id).map(m => bubble(m, m.failed ? "没送出去，点这里再发" : "已送出，等 Mac 接收"));
   function bubble(m, waiting) {
@@ -360,7 +398,7 @@
     const x = mineOf(g.key), r = g.repo, out = [add(el("div", "ghead lead"), icon(g), el("h2", "title", g.name))];
     if (g.branch) out.push(el("p", "line", [r?.version && `v${r.version}`, `推到 ${g.branch}`].filter(Boolean).join(" · ")));
     if (r) out.push(el("p", "hint", `${ago(r.at)}推送：${r.subject}`));
-    out.push(g.branch ? add(el("div", "acts"), act("派活", () => { location.hash = "#chat"; setTimeout(() => { $("#project").value = g.key; fit($("#project")); $("#text").focus(); }); }, "btn")) : el("p", "hint", g.key ? "这个项目只能看，不能从这里派活。" : "没归到项目的对话。"));
+    out.push(g.branch ? add(el("div", "acts"), act("派活", () => { if (!wide()) location.hash = "#chat"; setTimeout(() => { choose("project", g.key); $("#text").focus(); }); }, "btn")) : el("p", "hint", g.key ? "这个项目只能看，不能从这里派活。" : "没归到项目的对话。"));
     for (const [k, text] of [["live", "在跑"], ["need", "等你"], ["fail", "没做成"], ["idle", "停着的对话"], ["old", "做过的"]]) if (x[k].length) out.push(el("h3", "", text), add(el("div", "rows"), ...x[k].map(i => row(i, true))));
     return out;
   }
@@ -393,7 +431,9 @@
     if (state.ui > UI && !sessionStorage.getItem("ds.reloaded" + state.ui)) { sessionStorage.setItem("ds.reloaded" + state.ui, 1); location.reload(); return; }
     outbox = outbox.filter(m => !state.seen.includes(m.id)); saveOut();
     if (document.querySelector("[data-sure]")) return;           // a stop button waits for its second tap
-    drawBoard(); drawPanel();
+    drawBoard();
+    const picked = getSelection();                                // copying from a report: leave it alone
+    if (picked.isCollapsed || !$("#pbody").contains(picked.anchorNode)) drawPanel();
   }
   let hops = 0;
   function route() {
@@ -433,17 +473,17 @@
     catch (e) { m.failed = true; saveOut(); drawPanel(); if (e.kind === "token") askToken(e.message); else notice(e.message); }
   }
   function submit() {
-    const words = $("#text").value.trim(), v = view(), picked = $("#model").value, effort = $("#effort").value;
-    if (!words && !shots.length) return;
-    if (v.k === "conv" && !words) return;
-    const m = { text: words, thumbs: shots.map(s => s.thumb), images: shots };
-    if (v.k === "task") Object.assign(m, { op: "reply", task: v.id, model: picked, effort });
-    else if (v.k === "conv") Object.assign(m, { op: "adopt", conversation: v.id, model: picked, effort });
+    const words = $("#text").value.trim(), picked = $("#model").value, effort = $("#effort").value, { op, id } = aim;
+    if (!words && (!shots.length || op === "adopt")) return;
+    const m = { op, text: words, thumbs: shots.map(s => s.thumb), images: shots, model: picked, effort };
+    if (op === "reply") m.task = id;
+    else if (op === "adopt") m.conversation = id;
     else {
-      Object.assign(m, { op: "say", project: $("#project").value || null, model: picked, effort });
-      model = picked; localStorage.setItem(LS_MODEL, model); localStorage.setItem(LS_EFFORT, effort); $("#project").value = ""; fit($("#project"));
+      m.project = $("#project").value || null;
+      model = picked; localStorage.setItem(LS_MODEL, model); localStorage.setItem(LS_EFFORT, effort); choose("project", "");
+      if (view().k !== "chat") location.hash = wide() ? "" : "#chat";
     }
-    shots = []; $("#text").value = ""; grow(); drawShots(); say(m); $("#pbody").scrollTop = v.k === "chat" ? 1e9 : 0;
+    shots = []; $("#text").value = ""; keepDraft(); grow(); drawShots(); say(m); $("#pbody").scrollTop = op === "say" ? 1e9 : 0;
   }
   function grow() { const t = $("#text"); t.style.height = "auto"; t.style.height = t.scrollHeight + 2 + "px"; }
 
@@ -489,15 +529,18 @@
 
   window.addEventListener("hashchange", () => { hops++; route(); });
   $("#composer").onsubmit = e => { e.preventDefault(); submit(); };
-  $("#text").oninput = grow;
-  $("#project").onchange = e => fit(e.target);
-  $("#effort").onchange = e => fit(e.target);
-  $("#model").onchange = e => { fit(e.target); efforts($("#effort").value); };
+  $("#text").oninput = () => { grow(); keepDraft(); };
+  for (const id of ["project", "model", "effort"]) $("#" + id).onchange = e => choose(id, e.target.value);
   $("#text").onkeydown = e => { if (e.key === "Enter" && !e.shiftKey && !e.isComposing && e.keyCode !== 229 && matchMedia("(pointer: fine)").matches) { e.preventDefault(); submit(); } };
-  $("#text").onpaste = e => { const f = [...e.clipboardData.files]; if (f.length) { e.preventDefault(); addFiles(f); } };
+  document.addEventListener("paste", e => { const f = [...(e.clipboardData?.files || [])]; if (f.length && started) { e.preventDefault(); addFiles(f); } });
+  document.addEventListener("keydown", e => {        // on the computer: just type; Esc goes back to the manager
+    if (!wide() || !started || $("#viewer").open) return;
+    if (e.key === "Escape" && location.hash) { location.hash = ""; return; }
+    if (e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey && document.activeElement === document.body) $("#text").focus();
+  });
   $("#file").onchange = e => { addFiles([...e.target.files]); e.target.value = ""; };
-  $("#panel").ondragover = e => e.preventDefault();
-  $("#panel").ondrop = e => { e.preventDefault(); addFiles([...e.dataTransfer.files]); };
+  document.addEventListener("dragover", e => e.preventDefault());
+  document.addEventListener("drop", e => { e.preventDefault(); if (started) addFiles([...e.dataTransfer.files]); });
   $("#viewer").onclick = () => $("#viewer").close();
   document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") tick(true); });
   setInterval(() => { if (document.visibilityState === "visible") draw(); }, 30000);

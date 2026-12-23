@@ -19,12 +19,12 @@
 <body>
   <main id="gate" class="gate"><p>正在载入…</p></main>
   <div id="app" class="app" data-view="board" hidden>
-    <section id="board" class="board" aria-label="控制台">
-      <header class="top">
-        <h1 id="sum"></h1>
-        <a id="mac" class="mac" href="#status"></a>
-      </header>
+    <header class="top">
+      <h1 id="sum"></h1>
+      <a id="mac" class="mac" href="#status"></a>
       <a id="quota" class="quota" href="#status" aria-label="额度"></a>
+    </header>
+    <section id="board" class="board" aria-label="控制台">
       <p id="notice" class="notice" role="status" hidden></p>
       <div id="games" class="games"></div>
       <div id="idle" class="idle"></div>
@@ -32,20 +32,27 @@
     <section id="panel" class="panel">
       <header id="phead" class="phead"></header>
       <div id="pbody" class="pbody"></div>
-      <form id="composer" class="composer">
-        <div id="shots" class="picks" hidden></div>
-        <div class="opts">
-          <label id="wproject"><span>项目</span><select id="project"></select></label>
-          <label><span>模型</span><select id="model"></select></label>
-          <label><span>effort</span><select id="effort"></select></label>
-          <label class="attach"><input id="file" type="file" accept="image/*" multiple aria-label="加截图"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4.5" width="18" height="15" rx="2.5"/><circle cx="8.5" cy="10" r="1.6"/><path d="M4 17.5l5-4.5 3.5 3 3.5-3.5 4.5 4"/></svg></label>
-        </div>
-        <div class="say">
-          <textarea id="text" rows="1" enterkeyhint="send"></textarea>
-          <button id="send" type="submit" aria-label="发送"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5.5 11.5 12 5l6.5 6.5"/></svg></button>
-        </div>
-      </form>
     </section>
+    <form id="composer" class="composer">
+      <div id="aim" class="aim"></div>
+      <div class="opts">
+        <label id="wproject"><span>项目</span><select id="project"></select></label>
+        <label><span>模型</span><select id="model"></select></label>
+        <label><span>effort</span><select id="effort"></select></label>
+      </div>
+      <div class="write">
+        <div id="shots" class="picks" hidden></div>
+        <textarea id="text" rows="1" enterkeyhint="send"></textarea>
+      </div>
+      <div class="side">
+        <div id="cmodel" class="chips" role="group" aria-label="模型"></div>
+        <div id="ceffort" class="chips seg" role="group" aria-label="effort"></div>
+        <div class="go">
+          <label class="attach"><input id="file" type="file" accept="image/*" multiple aria-label="加截图"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4.5" width="18" height="15" rx="2.5"/><circle cx="8.5" cy="10" r="1.6"/><path d="M4 17.5l5-4.5 3.5 3 3.5-3.5 4.5 4"/></svg><span>加截图</span></label>
+          <button id="send" type="submit" aria-label="发送"><span>发送</span><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5.5 11.5 12 5l6.5 6.5"/></svg></button>
+        </div>
+      </div>
+    </form>
     <a class="talk" href="#chat"><span>跟总管说要做什么</span><b id="unread" hidden>有新回复</b></a>
   </div>
   <dialog id="viewer"><img alt=""></dialog>
