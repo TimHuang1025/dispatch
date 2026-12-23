@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'sha256-xEMSD4qP4ZxHZ1qV4eM9SeYdnJLfonOiVxX401YpGZ0='; worker-src 'self'; manifest-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https://api.github.com; object-src 'none'; base-uri 'self'; form-action 'self'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'sha256-HihT+5dNvD+1HWZVeDYvKHpmYiPEQYCkQvAOVWibC14='; worker-src 'self'; manifest-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https://api.github.com; object-src 'none'; base-uri 'self'; form-action 'self'">
   <meta name="referrer" content="no-referrer">
   <meta name="robots" content="noindex, nofollow">
   <meta name="theme-color" content="#e8ebf0" media="(prefers-color-scheme: light)">
@@ -634,6 +634,15 @@ img.icon { background: none; }
     });
     if (t.waiting.length) out.push(add(el("section", "next"), el("p", "when", "这一轮做完接着做"), ...t.waiting.map(w => bubble({ text: w, n: 1 }))));
     const mine = pending("reply", t.id); return mine.length ? [...out, add(el("section", "next"), ...mine)] : out;
+  }
+  function gallery(list) {
+    const box = el("div", "gallery");
+    for (const s of list) {
+      const i = el("img"), b = act("", () => { const v = $("#viewer"); v.firstElementChild.src = i.src; v.showModal(); }); i.alt = s.name;
+      b.append(i, el("span", "", s.name)); box.append(b);
+      picture(s.id).then(u => { i.src = u; }).catch(() => { b.lastChild.textContent = "图没读到"; });
+    }
+    return box;
   }
   function convView(c, g) {
     const out = [];
