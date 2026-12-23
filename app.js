@@ -167,7 +167,7 @@
       meta.append(el("span", "", project(t)), el("span", "", state.models[t.model]), el("span", TONE[t.state] || "", t.state === "running" ? span(t.started) : t.state === "queued" ? STATE.queued : `${STATE[t.state]} · ${ago(t.updated)}`));
       n.append(meta, el("h3", "", t.title));
       if (t.state === "running") n.append(el("p", "now busy", t.activity || "开始了"));
-      if (t.state === "queued") n.append(el("p", "now", "等前面的任务做完就开始"));
+      if (t.state === "queued") n.append(el("p", "now", "马上开始"));
       if (t.warn && !live.includes(t)) n.append(el("p", "now warn", t.warn));
       if (t.pushed && !live.includes(t)) acts.append(pushedLink(t.pushed));
       acts.append(act(live.includes(t) ? "补充" : "反馈", () => feedback(t)));
