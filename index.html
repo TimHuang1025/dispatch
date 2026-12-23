@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="zh-Hans">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https://api.github.com; object-src 'none'; base-uri 'self'; form-action 'self'">
+  <meta name="referrer" content="no-referrer">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="theme-color" content="#f4f5f7" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#111317" media="(prefers-color-scheme: dark)">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="总管">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icon-192.png" type="image/png">
+  <link rel="apple-touch-icon" href="apple-touch-icon.png">
+  <link rel="stylesheet" href="app.css">
+  <title>总管</title>
+</head>
+<body>
+  <main id="gate" class="gate"><p class="muted">正在载入…</p></main>
+  <div id="app" class="app" data-tab="chat" hidden>
+    <header>
+      <h1>总管</h1>
+      <span id="link" class="link" role="status"></span>
+      <button id="bell" class="plain" type="button" hidden>开通知</button>
+      <nav>
+        <button type="button" data-go="chat">对话</button>
+        <button type="button" data-go="tasks">任务<b id="count"></b></button>
+      </nav>
+    </header>
+    <section id="tasks" aria-label="任务"></section>
+    <section id="chat" aria-label="对话">
+      <div id="log" aria-live="polite"></div>
+      <form id="composer">
+        <div id="about" class="about" hidden><span></span><button type="button" aria-label="取消">×</button></div>
+        <div id="shots" class="shots" hidden></div>
+        <div id="models" class="models" role="group" aria-label="用哪个模型"></div>
+        <div class="row">
+          <label class="attach" aria-label="加截图"><input id="file" type="file" accept="image/*" multiple><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="3"/><circle cx="9" cy="10.5" r="1.6"/><path d="m4 17 5-4 3.5 2.6L16 12l4.5 4.2"/></svg></label>
+          <textarea id="text" rows="1" placeholder="用哪个模型，做什么" enterkeyhint="send"></textarea>
+          <button id="send" type="submit" aria-label="发送"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5.5 11.5 12 5l6.5 6.5"/></svg></button>
+        </div>
+      </form>
+    </section>
+  </div>
+  <script src="app.js"></script>
+</body>
+</html>
