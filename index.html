@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'sha256-HihT+5dNvD+1HWZVeDYvKHpmYiPEQYCkQvAOVWibC14='; worker-src 'self'; manifest-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https://api.github.com; object-src 'none'; base-uri 'self'; form-action 'self'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'sha256-S6U0tBDmqof+TLsY75Gx06f+5WwYXbvmEBcTN+73oCI='; worker-src 'self'; manifest-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https://api.github.com; object-src 'none'; base-uri 'self'; form-action 'self'">
   <meta name="referrer" content="no-referrer">
   <meta name="robots" content="noindex, nofollow">
   <meta name="theme-color" content="#e8ebf0" media="(prefers-color-scheme: light)">
@@ -211,7 +211,7 @@ img.icon { background: none; }
   .talk { display: none; }
   .notice { margin: 24px 28px 0; }
   .board { padding: 28px 28px 12px; }
-  .games { --row: clamp(64px, calc((100dvh / var(--z) - 212px) / var(--n) - 12px), 112px); }   /* many conversations: every bar gets a little lower, so all stay in sight */
+  .games { --row: clamp(62px, calc((100dvh / var(--z) - 212px) / var(--n) - 12px), 112px); }   /* many conversations: every bar gets a little lower, so all stay in sight */
   .quota { padding: 14px 34px 26px; }
   .row:hover { filter: brightness(.97); }
   .rest .fold-all:hover, .who p button:hover { color: var(--run); }
@@ -268,7 +268,7 @@ img.icon { background: none; }
   const OWNER = "TimHuang1025", REPO = "dispatch-data";
   const SUFFIX = new URLSearchParams(location.search).get("branches") === "test" ? "-test" : "";
   const API = `https://api.github.com/repos/${OWNER}/${REPO}`;
-  const LS_TOKEN = "ds.token" + SUFFIX, LS_OUT = "ds.outbox" + SUFFIX, LS_MODEL = "ds.model" + SUFFIX, LS_READ = "ds.read" + SUFFIX, LS_EFFORT = "ds.effort" + SUFFIX, LS_DRAFT = "ds.drafts" + SUFFIX, UI = 5;
+  const LS_TOKEN = "ds.token" + SUFFIX, LS_OUT = "ds.outbox" + SUFFIX, LS_MODEL = "ds.model" + SUFFIX, LS_READ = "ds.read" + SUFFIX, LS_EFFORT = "ds.effort" + SUFFIX, LS_DRAFT = "ds.drafts" + SUFFIX, UI = 6;
   const TOKEN_URL = "https://github.com/settings/personal-access-tokens/new?" + new URLSearchParams({
     name: "总管", description: "总管网页：只读写 dispatch-data", expires_in: "none", contents: "write" });
 
@@ -461,11 +461,11 @@ img.icon { background: none; }
     return { live: [...tasks.filter(isLive), ...convs.filter(c => c.busy)], need: [...tasks.filter(isNeed), ...convs.filter(c => c.waiting && !c.busy)], fail: tasks.filter(isFail),
       idle: convs.filter(c => !c.busy && !c.waiting), old: tasks.filter(t => !isLive(t) && !isNeed(t) && !isFail(t)) };
   };
-  const left = t => { const h = (t - Date.now()) / 3600000; return h >= 168 ? `${Math.floor(h / 24)}\u00a0天` : h >= 1 ? `${Math.floor(h)}\u00a0小时` : `${Math.max(1, Math.round(h * 60))}\u00a0分钟`; };
+  const left = t => { const m = Math.max(1, Math.ceil((t - Date.now()) / 60000)), h = Math.floor(m / 60); return h >= 168 ? `${Math.floor(h / 24)}\u00a0天` : h ? `${h}\u00a0小时\u00a0${m % 60}\u00a0分` : `${m}\u00a0分钟`; };      // counts down: drawn again every half minute
   function meter(q) {                // like a battery: what is left, when it fills up again, and how long a reset card still lasts
     const rest = q.resets < Date.now() ? 100 : Math.max(0, 100 - q.used), n = el("div", "meter" + (rest <= 20 ? " high" : "")), i = el("i"), ends = (q.ends || []).filter(t => t > Date.now()), cards = Math.min(q.cards || 0, q.ends?.length ? ends.length : 1e9);
     i.style.width = rest + "%"; n.title = `${day(q.resets)} 重置`;
-    const words = cards ? `重置卡 ${cards} 张${ends.length ? `，${left(ends[0])}后到期` : ""}` : "没有重置卡", soon = ends.length && ends[0] - Date.now() < 3 * 86400000;
+    const words = !cards ? "没有重置卡" : !ends.length ? `重置卡 ${cards} 张` : cards === 1 ? `重置卡 ${left(ends[0])}后到期` : `重置卡 ${cards} 张，${left(ends[0])}后到期`, soon = ends.length && ends[0] - Date.now() < 3 * 86400000;
     const cls = soon ? "card soon" : "card", line = cards && q.who === "Claude" ? link("https://claude.ai/new#settings/usage", cls, words) : el("span", cls, words); if (ends.length) line.title = `${day(ends[0])} 到期`;
     return add(n, add(el("p"), el("span", "", q.who), el("b", "", `剩 ${rest}%`)), add(el("div"), i), el("small", "num", q.resets > Date.now() ? `${left(q.resets)}后重置` : ""), q.cards != null && line);
   }
@@ -828,7 +828,16 @@ img.icon { background: none; }
   $("#viewer").onclick = () => $("#viewer").close();
   document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") tick(true); });
   setInterval(() => { if (document.visibilityState === "visible") draw(); }, 30000);
-  if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
+  // A page that stays open changes to a newly published version by itself, as soon as nothing is being written or sent.
+  if ("serviceWorker" in navigator) {
+    const sw = navigator.serviceWorker; let newer = false;
+    const change = () => { if (newer && (!started || !$("#text").value && !kit.length && !$("#viewer").open && outbox.every(m => m.sent))) location.reload(); };
+    if (sw.controller) sw.addEventListener("controllerchange", () => { newer = true; change(); });
+    sw.register("sw.js").then(reg => {
+      const ask = () => { if (document.visibilityState === "visible" && !newer) reg.update().catch(() => {}); change(); };
+      setInterval(ask, 60000); document.addEventListener("visibilitychange", ask);
+    }).catch(() => {});
+  }
 
   (async () => {
     try {
