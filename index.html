@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'sha256-6WVSt213YCy7QihIjP39zBhPireyDnzCnfeBSmW/LCc='; worker-src 'self'; manifest-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https://api.github.com; object-src 'none'; base-uri 'self'; form-action 'self'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'sha256-elWdWzVSPVoi1WEcUnfGHHAw1vQbiipkX/0vvXs6VFw='; worker-src 'self'; manifest-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https://api.github.com; object-src 'none'; base-uri 'self'; form-action 'self'">
   <meta name="referrer" content="no-referrer">
   <meta name="robots" content="noindex, nofollow">
   <meta name="theme-color" content="#e8ebf0" media="(prefers-color-scheme: light)">
@@ -439,7 +439,7 @@ img.icon { background: none; }
   const isLive = t => t.state === "running" || t.state === "queued";
   const isNeed = t => !t.accepted && t.state === "done";
   const isFail = t => !t.accepted && t.state === "failed";
-  const tagOf = t => t.accepted ? ["ok", "没问题了"] : t.state === "queued" ? ["run", t.activity ? "等重试" : "马上开始"] : t.state === "running" ? ["run", "在做"]
+  const tagOf = t => t.accepted ? ["ok", "没问题了"] : t.state === "queued" ? ["run", t.limit ? "等额度" : t.activity ? "等重试" : "马上开始"] : t.state === "running" ? ["run", "在做"]
     : t.state === "failed" ? ["fail", "没做成"] : t.state === "stopped" ? ["off", "已停止"] : t.ask ? ["wait", "要你定"] : ["wait", "等你测"];
   const nameOf = m => state.models[m] || m || "模型未知";
   const who = x => nameOf(x.model) + (x.effort ? ` ${x.effort}` : "");
