@@ -5,7 +5,7 @@
   const OWNER = "TimHuang1025", REPO = "dispatch-data";
   const SUFFIX = new URLSearchParams(location.search).get("branches") === "test" ? "-test" : "";
   const API = `https://api.github.com/repos/${OWNER}/${REPO}`;
-  const LS_TOKEN = "ds.token" + SUFFIX, LS_OUT = "ds.outbox" + SUFFIX, LS_MODEL = "ds.model" + SUFFIX, LS_READ = "ds.read" + SUFFIX, LS_EFFORT = "ds.effort" + SUFFIX, UI = 3;
+  const LS_TOKEN = "ds.token" + SUFFIX, LS_OUT = "ds.outbox" + SUFFIX, LS_MODEL = "ds.model" + SUFFIX, LS_READ = "ds.read" + SUFFIX, LS_EFFORT = "ds.effort" + SUFFIX, UI = 4;
   const TOKEN_URL = "https://github.com/settings/personal-access-tokens/new?" + new URLSearchParams({
     name: "总管", description: "总管网页：只读写 dispatch-data", expires_in: "none", contents: "write" });
 
@@ -186,77 +186,44 @@
   }
   function pct(value, guess) { const n = el("span", "pct"); if (value == null) return el("span", "tag run", "在拆步骤"); if (guess) n.append(el("small", "", "约")); n.append(value + "%"); return n; }
 
-  /* ------------------------------------------------ the board */
-  let filter = "all";
-  const unfolded = new Set();
+  /* ------------------------------------------------ the board: what runs, what waits for the user, how much quota is left */
+  const mineOf = k => {
+    const tasks = state.tasks.filter(t => t.project === k).sort((a, b) => b.updated - a.updated), convs = state.convs.filter(c => (c.project ?? null) === k);
+    return { live: [...tasks.filter(isLive), ...convs.filter(c => c.busy)], need: [...tasks.filter(isNeed), ...convs.filter(c => c.waiting && !c.busy)], fail: tasks.filter(isFail),
+      idle: convs.filter(c => !c.busy && !c.waiting), old: tasks.filter(t => !isLive(t) && !isNeed(t) && !isFail(t)) };
+  };
   function drawBoard() {
-    const tasks = state.tasks, convs = state.convs;
-    const n = { live: tasks.filter(isLive).length + convs.filter(c => c.busy).length, need: tasks.filter(isNeed).length + convs.filter(c => c.waiting).length, fail: tasks.filter(isFail).length };
-    $("#counts").replaceChildren(...[["live", "在做", "run"], ["need", "等你", "wait"], ["fail", "没做成", "fail"]].map(([k, text, tone]) => {
-      const b = act("", () => { filter = filter === k ? "all" : k; drawBoard(); }, tone + (n[k] ? "" : " zero"));
-      b.setAttribute("aria-pressed", filter === k); b.append(el("b", "", n[k]), text); return b;
-    }));
-    const groups = state.games.concat(convs.some(c => !c.project) ? [{ key: null, name: "其他" }] : []).map(g => {
-      const mine = tasks.filter(t => t.project === g.key).sort((a, b) => b.updated - a.updated), own = convs.filter(c => c.project === g.key);
-      return { g, live: mine.filter(isLive), need: mine.filter(isNeed), fail: mine.filter(isFail), old: mine.filter(t => !isLive(t) && !isNeed(t) && !isFail(t)),
-        busy: own.filter(c => c.busy), ask: own.filter(c => c.waiting), idle: own.filter(c => !c.busy && !c.waiting) };
-    });
-    const heat = x => (x.live.length + x.busy.length ? 4 : 0) + (x.need.length + x.fail.length + x.ask.length ? 2 : 0) + (x.idle.length ? 1 : 0);
-    groups.sort((a, b) => heat(b) - heat(a));
-    const nodes = groups.map(section).filter(Boolean);
-    if (filter === "all") nodes.push(act("＋ 开新项目", () => { location.hash = "#chat"; setTimeout(() => { $("#text").value = "开个新项目，叫"; grow(); $("#text").focus(); }); }, "newgame"));
-    else if (!nodes.length) nodes.push(el("p", "hint", { live: "现在没有在做的。", need: "没有等你的。", fail: "没有没做成的。" }[filter]));
-    $("#games").replaceChildren(...nodes);
+    const groups = [...state.games, ...(state.convs.some(c => !c.project) ? [{ key: null, name: "其他" }] : [])].map(g => ({ g, ...mineOf(g.key) }));
+    const count = k => groups.reduce((n, x) => n + x[k].length, 0), sum = [];
+    for (const [k, text, tone] of [["live", " 个在跑", "run"], ["need", " 个等你", "wait"], ["fail", " 个没做成", "fail"]]) if (count(k)) sum.push(add(el("span", tone), el("b", "", count(k)), text));
+    $("#sum").replaceChildren(...sum.length ? sum : ["现在没有在跑的"]);
 
-    const old = Date.now() - state.at > 150000, m = $("#mac"), q = state.quota?.seven_day;
-    m.classList.toggle("off", old && looked && Date.now() - looked > 45000);
-    m.replaceChildren(el("i"), el("span", "num", [m.classList.contains("off") ? `Mac 没回应（${ago(state.at)}）` : old ? `正在更新（现在是${ago(state.at)}的）` : "Mac 在线", q && `本周额度用了 ${q.used}%`].filter(Boolean).join(" · ")));
+    const heat = x => (x.live.length ? 2 : 0) + (x.need.length + x.fail.length ? 1 : 0), on = groups.filter(heat).sort((a, b) => heat(b) - heat(a));
+    $("#games").replaceChildren(...on.map(x => {
+      const n = el("section", "game"), head = link(`#game/${x.g.key ?? "other"}`, "ghead");
+      return add(n, add(head, icon(x.g), el("h2", "", x.g.name)), ...[...x.live, ...x.need, ...x.fail].map(i => row(i)));
+    }));
+    $("#idle").replaceChildren(...groups.filter(x => !heat(x)).map(x => add(link(`#game/${x.g.key ?? "other"}`), icon(x.g, true), x.g.name)),
+      act("＋ 新项目", () => { location.hash = "#chat"; setTimeout(() => { $("#text").value = "开个新项目，叫"; grow(); $("#text").focus(); }); }));
+
+    $("#quota").replaceChildren(...state.quota.map(q => meter(`${q.who} ${q.span}`, q)));
+    const old = Date.now() - state.at > 150000, m = $("#mac"), off = old && looked && Date.now() - looked > 45000;
+    m.classList.toggle("off", !!off); m.classList.toggle("old", old);
+    m.replaceChildren(el("i"), off ? `Mac 没回应（${ago(state.at)}）` : old ? "正在更新" : "Mac 在线");
     const chat = state.messages[state.messages.length - 1];
     $("#unread").hidden = !chat || chat.who === "me" || chat.id <= (localStorage.getItem(LS_READ) || "");
   }
-  function section(x) {
-    const { g } = x, rows = [];
-    if (filter !== "need" && filter !== "fail") rows.push(...x.live.map(taskRow), ...x.busy.map(convRow));
-    if (filter === "all" || filter === "need") rows.push(...x.need.map(taskRow), ...x.ask.map(convRow));
-    if (filter === "all" || filter === "fail") rows.push(...x.fail.map(taskRow));
-    if (filter !== "all" && !rows.length) return null;
-    const n = el("section", "game"), text = el("div"), r = g.repo, sub = [];
-    if (r) sub.push(r.version && `v${r.version}`, `${ago(r.at)}推送：${r.subject}`);
-    else if (g.branch === "" || g.branch == null) sub.push(g.key ? "只看，不派活" : "没归到项目的对话");
-    text.append(el("h2", "", g.name), el("p", "", sub.filter(Boolean).join(" · ")));
-    n.append(add(el("div", "ghead"), icon(g), text, g.branch && act("派活", () => { location.hash = "#chat"; setTimeout(() => { $("#project").value = g.key; fit($("#project")); $("#text").focus(); }); }, "add")));
-    n.append(...rows);
-    if (filter === "all") {
-      const rest = [...x.idle.map(c => () => convRow(c)), ...x.old.map(t => () => taskRow(t))];
-      if (rest.length) {
-        const words = [x.idle.length && `${x.idle.length} 个停着的对话`, x.old.length && `做过的 ${x.old.length} 个`].filter(Boolean).join("，"), openNow = unfolded.has(g.key);
-        if (openNow) n.append(...rest.map(f => f()));
-        n.append(act(openNow ? "收起" : words, () => { openNow ? unfolded.delete(g.key) : unfolded.add(g.key); drawBoard(); }, "more"));
-      }
-    }
-    return n;
+  function meter(name, q) {
+    const over = q.resets < Date.now(), used = over ? 0 : q.used, n = el("div", "meter" + (used >= 80 ? " high" : "")), i = el("i"); i.style.width = Math.min(100, used) + "%";
+    return add(n, add(el("p"), el("span", "", name), el("b", "", over ? "已重置" : used + "%")), add(el("div"), i));
   }
-  function taskRow(t) {
-    const n = el("div", "row" + (isLive(t) || isNeed(t) || isFail(t) ? "" : " quiet")), a = link(`#task/${t.id}`, view().id === t.id ? "on" : ""), l1 = add(el("div", "l1"), el("h3", "", t.title));
-    const doing = t.steps?.find(s => s.s === "doing")?.t;
-    if (t.state === "running") {
-      l1.append(pct(t.pct));
-      add(a, l1, bar(t), el("p", "now", doing || t.activity || "刚开始"), el("p", "meta num", `${who(t)} · 已做 ${span(Date.now() - t.started)}${t.turn > 1 ? ` · 第 ${t.turn} 轮` : ""}`));
-    } else {
-      l1.append(tag(tagOf(t)));
-      add(a, l1, el("p", "meta num", [who(t), t.pushed ? `已推到 ${t.pushed.branch}` : t.warn, ago(t.updated)].filter(Boolean).join(" · ")));
-    }
-    n.append(a);
-    if (isNeed(t) && !t.ask) n.append(act("没问题", e => accept(t, e.target), "pass"));
+  function row(x, more) {         // one line and its bar; `more` adds a line of detail on a project's own page
+    const task = !!x.rounds, n = link(`#${task ? "task" : "conv"}/${x.id}`, "row" + (view().id === x.id ? " on" : "")), l1 = add(el("div", "l1"), el("h3", "", task ? x.title : x.name));
+    const running = task ? x.state === "running" : x.busy;
+    l1.append(running ? (task || x.pct != null ? pct(x.pct, !task) : tag(["run", "在做"])) : tag(task ? tagOf(x) : x.waiting ? ["wait", "在问你"] : ["off", "停着"]));
+    add(n, l1, running && bar(task ? x : { guess: x.pct ?? undefined }));
+    if (more) n.append(el("p", "meta num", (task ? [who(x), x.pushed && `已推到 ${x.pushed.branch}`, running ? `已做 ${span(Date.now() - x.started)}` : ago(x.updated)] : ["电脑上开的", nameOf(x.model), x.at && ago(x.at)]).filter(Boolean).join(" · ")));
     return n;
-  }
-  function convRow(c) {
-    const n = el("div", "row" + (c.busy || c.waiting ? "" : " quiet")), a = link(`#conv/${c.id}`, view().id === c.id ? "on" : ""), l1 = add(el("div", "l1"), el("h3", "", c.name));
-    if (c.busy) {
-      l1.append(c.pct == null ? tag(["run", "在做"]) : pct(c.pct, true));
-      add(a, l1, bar({ guess: c.pct ?? undefined }), el("p", "now", c.about || c.now), el("p", "meta num", `电脑上开的 · ${nameOf(c.model)}`));
-    } else { l1.append(tag(c.waiting ? ["wait", "在问你"] : ["off", "停着"])); add(a, l1, el("p", "meta num", `电脑上开的 · ${c.at ? ago(c.at) : ""}${c.about ? " · " + c.about : ""}`)); }
-    return add(n, a);
   }
   async function accept(t, b) {
     b.disabled = true;
@@ -269,12 +236,14 @@
   function drawPanel() {
     const v = view(), body = $("#pbody"), id = v.k + "/" + (v.id || ""), fresh = id !== shown, atEnd = body.scrollHeight - body.scrollTop - body.clientHeight < 90;
     const t = v.k === "task" && state.tasks.find(x => x.id === v.id), c = v.k === "conv" && state.convs.find(x => x.id === v.id);
-    const g = game((t || c)?.project ?? null), title = t || c ? g.name : v.k === "status" ? "这台 Mac" : "总管";
+    const own = v.k === "game" && (state.games.find(x => x.key === v.id) || game(null)), g = own || game((t || c)?.project ?? null), title = own ? "" : t || c ? g.name : v.k === "status" ? "额度和这台 Mac" : "总管";
     const back = link("#", "back"); back.setAttribute("aria-label", "返回");
+    back.onclick = e => { if (hops) { e.preventDefault(); history.back(); } };
     back.innerHTML = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>';
     $("#phead").replaceChildren(...[back, (t || c) && icon(g, true), el("h2", "", title)].filter(Boolean));
     if (t) body.replaceChildren(...taskView(t));
     else if (c) body.replaceChildren(...convView(c, g));
+    else if (own) body.replaceChildren(...gameView(own));
     else if (v.k === "status") body.replaceChildren(...statusView());
     else if (v.k === "chat") body.replaceChildren(chatView());
     else body.replaceChildren(el("p", "hint", "这个已经不在了，可能对话在电脑上关掉了。"));
@@ -378,14 +347,21 @@
     if (c.busy && g.branch) out.push(el("p", "hint", "它现在还在忙，接过来的那份不知道它之后做的事。"));
     return out;
   }
-  function meter(name, value, text) { const n = el("div", "meter" + (value >= 85 ? " high" : "")), i = el("i"); i.style.width = Math.min(100, value) + "%"; n.append(add(el("p"), el("span", "", name), el("span", "", text || value + "%")), add(el("div"), i)); return n; }
   function statusView() {
-    const m = state.mac || {}, q = state.quota || {}, out = [el("p", "line num", `${ago(state.at)}更新`)];
-    const names = { five_hour: "这 5 小时", seven_day: "本周" };
-    if (Object.keys(q).length) out.push(el("h3", "", "Claude 额度"), ...Object.entries(q).map(([k, w]) => meter(names[k] || k, w.used, `用了 ${w.used}%，${day(w.resets)} 重置`)));
-    if (m.cpu != null) out.push(el("h3", "", "电脑"), meter("处理器", m.cpu), m.mem != null ? meter("内存", m.mem) : "", el("p", "hint", `硬盘还剩 ${m.disk} GB`));
+    const m = state.mac || {}, out = [el("p", "line num", `${ago(state.at)}更新`)];
+    if (state.quota.length) out.push(el("h3", "", "额度"), ...state.quota.map(q => add(meter(`${q.who} ${q.span}`, q), el("p", "hint num", q.resets < Date.now() ? "" : `${day(q.resets)} 重置，${ago(q.at)}读到的`))));
+    const load = (name, v) => meter(name, { used: v, resets: Infinity });
+    if (m.cpu != null) out.push(el("h3", "", "电脑"), load("处理器", m.cpu), m.mem != null ? load("内存", m.mem) : "", el("p", "hint", `硬盘还剩 ${m.disk} GB`));
     const b = act("做完提醒我", subscribe, "btn"); b.hidden = !canPush;
     out.push(el("h3", "", "手机通知"), canPush ? b : el("p", "hint", pushOn ? "已经开了，做完、没做成、要你定的时候会提醒。" : "iPhone 要先添加到主屏幕，再从图标打开，才能开通知。"));
+    return out;
+  }
+  function gameView(g) {
+    const x = mineOf(g.key), r = g.repo, out = [add(el("div", "ghead lead"), icon(g), el("h2", "title", g.name))];
+    if (g.branch) out.push(el("p", "line", [r?.version && `v${r.version}`, `推到 ${g.branch}`].filter(Boolean).join(" · ")));
+    if (r) out.push(el("p", "hint", `${ago(r.at)}推送：${r.subject}`));
+    out.push(g.branch ? add(el("div", "acts"), act("派活", () => { location.hash = "#chat"; setTimeout(() => { $("#project").value = g.key; fit($("#project")); $("#text").focus(); }); }, "btn")) : el("p", "hint", g.key ? "这个项目只能看，不能从这里派活。" : "没归到项目的对话。"));
+    for (const [k, text] of [["live", "在跑"], ["need", "等你"], ["fail", "没做成"], ["idle", "停着的对话"], ["old", "做过的"]]) if (x[k].length) out.push(el("h3", "", text), add(el("div", "rows"), ...x[k].map(i => row(i, true))));
     return out;
   }
   function chatView() {
@@ -419,10 +395,10 @@
     if (document.querySelector("[data-sure]")) return;           // a stop button waits for its second tap
     drawBoard(); drawPanel();
   }
+  let hops = 0;
   function route() {
-    const h = location.hash.slice(1), deep = /^(task|conv|status)/.test(h);
+    const h = location.hash.slice(1), deep = /^(task|conv|game|status)/.test(h);
     $("#app").dataset.view = h ? "panel" : "board"; $("#app").classList.toggle("deep", deep);
-    document.querySelectorAll("[data-tab]").forEach(a => { (a.dataset.tab === (h ? "chat" : "board")) ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current"); });
     if (state && started) { drawPanel(); drawBoard(); }
   }
   function notice(text) { const n = $("#notice"); n.textContent = text; n.hidden = !text; }
@@ -511,7 +487,7 @@
     route(); draw(); checkPush().then(() => view().k === "status" && drawPanel()); tick(true);
   }
 
-  window.addEventListener("hashchange", route);
+  window.addEventListener("hashchange", () => { hops++; route(); });
   $("#composer").onsubmit = e => { e.preventDefault(); submit(); };
   $("#text").oninput = grow;
   $("#project").onchange = e => fit(e.target);

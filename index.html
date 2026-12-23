@@ -21,12 +21,13 @@
   <div id="app" class="app" data-view="board" hidden>
     <section id="board" class="board" aria-label="控制台">
       <header class="top">
-        <h1>控制台</h1>
+        <h1 id="sum"></h1>
         <a id="mac" class="mac" href="#status"></a>
       </header>
+      <a id="quota" class="quota" href="#status" aria-label="额度"></a>
       <p id="notice" class="notice" role="status" hidden></p>
-      <div id="counts" class="counts" role="group" aria-label="只看"></div>
       <div id="games" class="games"></div>
+      <div id="idle" class="idle"></div>
     </section>
     <section id="panel" class="panel">
       <header id="phead" class="phead"></header>
@@ -45,7 +46,7 @@
         </div>
       </form>
     </section>
-    <nav class="tabs"><a href="#" data-tab="board">控制台</a><a href="#chat" data-tab="chat">总管<b id="unread" hidden></b></a></nav>
+    <a class="talk" href="#chat"><span>跟总管说要做什么</span><b id="unread" hidden>有新回复</b></a>
   </div>
   <dialog id="viewer"><img alt=""></dialog>
   <script src="app.js"></script>
