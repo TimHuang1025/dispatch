@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'sha256-R7DBn6qqJ1EGrZJvS5NWkANbDoQEplzouXouYYYD6lw='; worker-src 'self'; manifest-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https://api.github.com; object-src 'none'; base-uri 'self'; form-action 'self'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'sha256-xEMSD4qP4ZxHZ1qV4eM9SeYdnJLfonOiVxX401YpGZ0='; worker-src 'self'; manifest-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https://api.github.com; object-src 'none'; base-uri 'self'; form-action 'self'">
   <meta name="referrer" content="no-referrer">
   <meta name="robots" content="noindex, nofollow">
   <meta name="theme-color" content="#e8ebf0" media="(prefers-color-scheme: light)">
@@ -51,11 +51,13 @@ ol, ul { list-style: none; }
 .left, .panel { min-height: 0; min-width: 0; display: flex; flex-direction: column; }
 .board { flex: 1; min-height: 0; overflow-y: auto; padding: calc(env(safe-area-inset-top) + 16px) 16px 20px; }
 .quota { display: flex; gap: 24px; padding: 12px 20px; }
-.meter { flex: 1; font-size: 13px; color: var(--mut); }
+.meter { flex: 1; min-width: 0; font-size: 14px; color: var(--mut); }
 .meter p { display: flex; justify-content: space-between; margin-bottom: 5px; }
 .meter b { font-weight: 600; font-variant-numeric: tabular-nums; }
 .meter div { height: 4px; border-radius: 2px; background: var(--line); overflow: hidden; }
 .meter i { display: block; height: 100%; border-radius: 2px; background: var(--mut); }
+.meter small, .meter .card { display: block; margin-top: 6px; font-size: 13px; line-height: 1.35; }
+.meter .card { margin-top: 1px; } .meter .soon { color: var(--wait); font-weight: 600; } a.card:hover { text-decoration: underline; }
 .meter.high b { color: var(--fail); } .meter.high i { background: var(--fail); }
 .notice { margin: calc(env(safe-area-inset-top) + 14px) 16px 0; padding: 10px 14px; border-radius: 12px; background: var(--fail-t); color: var(--fail); font-size: 14px; }
 .talk { display: flex; align-items: center; justify-content: space-between; margin: 8px 16px calc(env(safe-area-inset-bottom) + 12px); padding: 14px 18px; border-radius: 24px; background: var(--run); color: var(--on); font-size: 17px; font-weight: 600; }
@@ -141,6 +143,14 @@ img.icon { background: none; }
 .steps .doing::before { border-color: var(--run); border-width: 5px; }
 .steps small { display: block; font-size: 14px; font-weight: 400; color: var(--mut); }
 .facts { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 14px; color: var(--mut); }
+.test { display: grid; gap: 14px; }
+.test section { padding: 16px 20px; border-radius: 18px; background: var(--sunk); }
+.test h3 { margin-bottom: 6px; font-size: 18px; font-weight: 650; }
+.test ol { counter-reset: n; display: grid; gap: 7px; }
+.test li { display: grid; grid-template-columns: 1.6em minmax(0, 1fr); font-size: 17px; line-height: 1.5; overflow-wrap: anywhere; }
+.test li::before { counter-increment: n; content: counter(n); font-weight: 600; font-variant-numeric: tabular-nums; color: var(--mut); }
+.test .look { background: var(--wait-t); } .test .look h3, .test .look li::before { color: var(--wait); }
+.test .miss { padding-block: 4px; background: none; } .test .miss h3, .test .miss li { font-size: 15px; color: var(--mut); }
 .fold { font-size: 14px; color: var(--mut); }
 .fold li { padding: 3px 0 0 14px; }
 .plus { color: var(--ok); } .minus { color: var(--fail); }
@@ -201,7 +211,7 @@ img.icon { background: none; }
   .talk { display: none; }
   .notice { margin: 24px 28px 0; }
   .board { padding: 28px 28px 12px; }
-  .games { --row: clamp(66px, calc((100dvh / var(--z) - 190px) / var(--n) - 12px), 112px); }   /* many conversations: every bar gets a little lower, so all stay in sight */
+  .games { --row: clamp(64px, calc((100dvh / var(--z) - 212px) / var(--n) - 12px), 112px); }   /* many conversations: every bar gets a little lower, so all stay in sight */
   .quota { padding: 14px 34px 26px; }
   .row:hover { filter: brightness(.97); }
   .rest .fold-all:hover, .who p button:hover { color: var(--run); }
@@ -451,9 +461,13 @@ img.icon { background: none; }
     return { live: [...tasks.filter(isLive), ...convs.filter(c => c.busy)], need: [...tasks.filter(isNeed), ...convs.filter(c => c.waiting && !c.busy)], fail: tasks.filter(isFail),
       idle: convs.filter(c => !c.busy && !c.waiting), old: tasks.filter(t => !isLive(t) && !isNeed(t) && !isFail(t)) };
   };
-  function meter(q) {                // when it runs low, the day it comes back matters too
-    const used = q.resets < Date.now() ? 0 : q.used, low = used >= 80, n = el("div", "meter" + (low ? " high" : "")), i = el("i"); i.style.width = Math.min(100, used) + "%"; n.title = `${day(q.resets)} 重置`;
-    return add(n, add(el("p"), el("span", "", q.who + " 本周" + (low ? `，${new Date(q.resets).getDate()}日重置` : "")), el("b", "", used + "%")), add(el("div"), i));
+  const left = t => { const h = (t - Date.now()) / 3600000; return h >= 168 ? `${Math.floor(h / 24)}\u00a0天` : h >= 1 ? `${Math.floor(h)}\u00a0小时` : `${Math.max(1, Math.round(h * 60))}\u00a0分钟`; };
+  function meter(q) {                // like a battery: what is left, when it fills up again, and how long a reset card still lasts
+    const rest = q.resets < Date.now() ? 100 : Math.max(0, 100 - q.used), n = el("div", "meter" + (rest <= 20 ? " high" : "")), i = el("i"), ends = (q.ends || []).filter(t => t > Date.now()), cards = Math.min(q.cards || 0, q.ends?.length ? ends.length : 1e9);
+    i.style.width = rest + "%"; n.title = `${day(q.resets)} 重置`;
+    const words = cards ? `重置卡 ${cards} 张${ends.length ? `，${left(ends[0])}后到期` : ""}` : "没有重置卡", soon = ends.length && ends[0] - Date.now() < 3 * 86400000;
+    const cls = soon ? "card soon" : "card", line = cards && q.who === "Claude" ? link("https://claude.ai/new#settings/usage", cls, words) : el("span", cls, words); if (ends.length) line.title = `${day(ends[0])} 到期`;
+    return add(n, add(el("p"), el("span", "", q.who), el("b", "", `剩 ${rest}%`)), add(el("div"), i), el("small", "num", q.resets > Date.now() ? `${left(q.resets)}后重置` : ""), q.cards != null && line);
   }
   // One conversation = one bar that fills up. Orange waits for the user, red went wrong, any other colour is the project's own.
   const HUES = [33, 80, 145, 195, 305, 355, 275];
@@ -595,6 +609,12 @@ img.icon { background: none; }
     }, "btn stop");
     return b;
   }
+  // What the user forgets while other things run: what is new here, and what to look at.
+  function playtest(c) {
+    const part = (k, title) => c[k]?.length && add(el("section", k), el("h3", "", title), add(el("ol"), ...c[k].map(x => el("li", "", x))));
+    return add(el("div", "test"), part("new", "更新了什么"), part("look", "重点看什么"), part("miss", "没验证的"));
+  }
+  const opening = s => { const i = s.search(/^\W*(更新了什么|重点看什么)\W*$/m), top = i > 0 ? s.slice(0, i).trim() : ""; return top || s.trim().split("\n")[0]; };      // did it work, and answers to what was asked
   function taskView(t) {           // oldest first, like any conversation: the newest sits right above the box
     const out = t.rounds.map((r, i) => {
       const last = i === t.rounds.length - 1, n = el("section", "round");
@@ -605,7 +625,7 @@ img.icon { background: none; }
         const ol = el("ol", "steps"); for (const s of t.steps || [{ s: "doing", t: "看项目、拆步骤" }]) ol.append(add(el("li", s.s), el("span", "", s.t), s.s === "doing" && t.activity && el("small", "dots", t.activity)));
         n.append(ol);
       }
-      if (r.report) n.append(rich(r.report));
+      if (r.report) n.append(rich(r.card ? opening(r.report) : r.report)); if (r.card) n.append(playtest(r.card), fold(t.id + r.n + "r", "完整报告", rich(r.report)));
       if (r.shots?.length) n.append(gallery(r.shots));
       if (r.warn) n.append(el("p", "warn", r.warn));
       if (r.pushed) n.append(add(el("p", "facts num"), link(r.pushed.url, "push", `已推到 ${r.pushed.branch} · ${r.pushed.sha.slice(0, 7)}`), el("span", "", `用了 ${span(r.ended - r.started)}`)));
@@ -619,8 +639,8 @@ img.icon { background: none; }
     const out = [];
     if (c.windows > 1) out.push(el("p", "warn", `同一个对话在电脑上开了 ${c.windows} 个窗口，关掉一个比较好。`));
     if (c.said) out.push(bubble({ text: c.said, n: 1 }));
-    if (c.about) out.push(rich(c.about));
-    if (c.now) out.push(el("p", "when", c.busy ? "刚才这一步" : "停下来之前"), rich(c.now));
+    if (c.about && !(c.card && !c.waiting)) out.push(rich(c.about)); if (c.card) out.push(playtest(c.card));
+    if (c.now && !c.card) out.push(el("p", "when", c.busy ? "刚才这一步" : "停下来之前"), rich(c.now));
     if (!g.branch) out.push(el("p", "hint", "这个项目只能看，不能从这里派活。"));
     else if (c.busy) out.push(el("p", "hint", "它还在忙。从这里说话会另开一份接着做，那一份不知道它之后做的事。"));
     return [...out, ...pending("adopt", c.id)];
