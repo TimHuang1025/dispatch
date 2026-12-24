@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'sha256-elWdWzVSPVoi1WEcUnfGHHAw1vQbiipkX/0vvXs6VFw='; worker-src 'self'; manifest-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https://api.github.com; object-src 'none'; base-uri 'self'; form-action 'self'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'sha256-X4W/pcemTV5sLC2owojK2uK52ecRWKYrBDNmtkyYVoA='; worker-src 'self'; manifest-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https://api.github.com; object-src 'none'; base-uri 'self'; form-action 'self'">
   <meta name="referrer" content="no-referrer">
   <meta name="robots" content="noindex, nofollow">
   <meta name="theme-color" content="#e8ebf0" media="(prefers-color-scheme: light)">
@@ -197,6 +197,8 @@ img.icon { background: none; }
 .fams { display: grid; grid-template-columns: repeat(auto-fit, minmax(108px, 1fr)); gap: 12px 6px; margin-bottom: 14px; }
 .cell { display: block; width: 100%; padding: 6px 10px; border-radius: 9px; font-size: 14px; white-space: nowrap; }
 .cell:hover { background: var(--sunk); }
+.cell.own { margin-bottom: 12px; padding-block: 9px; }
+.cell.own small { margin-left: 10px; font-size: 13px; font-weight: 400; opacity: .72; }
 .seg { display: flex; padding: 3px; border-radius: 12px; background: var(--sunk); }
 .seg .cell { flex: 1; padding-inline: 4px; text-align: center; }
 .cell[aria-pressed=true] { background: var(--run); color: var(--on); font-weight: 600; }
@@ -268,7 +270,7 @@ img.icon { background: none; }
   const OWNER = "TimHuang1025", REPO = "dispatch-data";
   const SUFFIX = new URLSearchParams(location.search).get("branches") === "test" ? "-test" : "";
   const API = `https://api.github.com/repos/${OWNER}/${REPO}`;
-  const LS_TOKEN = "ds.token" + SUFFIX, LS_OUT = "ds.outbox" + SUFFIX, LS_MODEL = "ds.model" + SUFFIX, LS_READ = "ds.read" + SUFFIX, LS_EFFORT = "ds.effort" + SUFFIX, LS_DRAFT = "ds.drafts" + SUFFIX, UI = 6;
+  const LS_TOKEN = "ds.token" + SUFFIX, LS_OUT = "ds.outbox" + SUFFIX, LS_MODEL = "ds.model2" + SUFFIX, LS_READ = "ds.read" + SUFFIX, LS_EFFORT = "ds.effort" + SUFFIX, LS_DRAFT = "ds.drafts" + SUFFIX, UI = 6;
   const TOKEN_URL = "https://github.com/settings/personal-access-tokens/new?" + new URLSearchParams({
     name: "总管", description: "总管网页：只读写 dispatch-data", expires_in: "none", contents: "write" });
 
@@ -441,7 +443,7 @@ img.icon { background: none; }
   const isFail = t => !t.accepted && t.state === "failed";
   const tagOf = t => t.accepted ? ["ok", "没问题了"] : t.state === "queued" ? ["run", t.limit ? "等额度" : t.activity ? "等重试" : "马上开始"] : t.state === "running" ? ["run", "在做"]
     : t.state === "failed" ? ["fail", "没做成"] : t.state === "stopped" ? ["off", "已停止"] : t.ask ? ["wait", "要你定"] : ["wait", "等你测"];
-  const nameOf = m => state.models[m] || m || "模型未知";
+  const AUTO = "auto", nameOf = m => m === AUTO ? "自动" : state.models[m] || m || "模型未知";
   const who = x => nameOf(x.model) + (x.effort ? ` ${x.effort}` : "");
   const game = k => state.games.find(g => g.key === k) || { key: null, name: "其他" };
   const act = (text, fn, cls) => { const b = el("button", cls, text); b.type = "button"; b.onclick = fn; return b; };
@@ -542,9 +544,9 @@ img.icon { background: none; }
     const same = aim && aim.op === next.op && aim.id === next.id, { t, c } = next; aim = next;
     if (!same) {
       $("#text").value = drafts[next.op + next.id] || ""; kit = []; drawKit(); closePop(); grow();
-      if (t) choose({ model: t.model, effort: t.effort || "" });
-      else if (c) choose({ model: state.models[c.model] ? c.model : state.default, effort: "" });
-      else choose({ model: state.models[model] ? model : state.default, effort: localStorage.getItem(LS_EFFORT) || "" });
+      if (t) choose({ model: t.auto ? AUTO : t.model, effort: t.auto ? "" : t.effort || "" });
+      else if (c) choose({ model: AUTO, effort: "" });
+      else choose({ model: state.models[model] ? model : AUTO, effort: localStorage.getItem(LS_EFFORT) || "" });
       if (wide()) $("#text").focus({ preventScroll: true });
     }
     $("#text").placeholder = t ? (isLive(t) ? "补充一句，这一轮做完接着做" : t.ask ? "你的决定" : "测完哪里不对，或者还要加什么") : c ? "带着它的记忆接着做，要做什么" : "要做什么";
@@ -562,17 +564,17 @@ img.icon { background: none; }
   // A small window over the box: every version and its effort levels at once.
   function closePop() { $("#pop").hidden = true; $("#bmodel").setAttribute("aria-expanded", false); }
   function drawPop() {
-    const cell = (on, part, text) => { const b = act(text, () => { choose(part); drawPop(); if (wide()) $("#text").focus(); }, "cell"); b.setAttribute("aria-pressed", on); return b; }, fams = el("div", "fams");
+    const cell = (on, part, text) => { const b = act(text, () => { choose(part); drawPop(); if (wide()) $("#text").focus(); }, "cell"); b.setAttribute("aria-pressed", on); return b; }, fams = el("div", "fams"), auto = pick.model === AUTO, own = cell(auto, { model: AUTO }, "自动"); own.classList.add("own"); own.append(el("small", "", "按难度挑，拿不准选强的"));
     for (const [name, ids] of state.families) if (name !== "GPT" || !aim.c) fams.append(add(el("div"), el("h4", "", name), ...ids.map(k => cell(pick.model === k, { model: k }, state.models[k]))));
     const seg = add(el("div", "seg"), ...["", ...levels()].map(k => cell(pick.effort === k, { effort: k }, k || (levels().length ? "默认" : "这个版本不分 effort"))));
-    $("#pop").replaceChildren(fams, el("h4", "", "effort"), seg); $("#pop").hidden = false; $("#bmodel").setAttribute("aria-expanded", true);
+    $("#pop").replaceChildren(own, fams, ...(auto ? [] : [el("h4", "", "effort"), seg])); $("#pop").hidden = false; $("#bmodel").setAttribute("aria-expanded", true);
   }
   const pending = (k, id) => outbox.filter(m => m.op === k && (m.task || m.conversation || "") === id).map(m => bubble(m, m.failed ? "没送出去，点这里再发" : m.sent ? "已送出，等 Mac 接收" : m.files?.length ? `正在上传 ${m.up || 0}%` : "正在发送"));
   const size = n => n >= 1e6 ? (n / 1e6).toFixed(n >= 1e7 ? 0 : 1) + " MB" : Math.max(1, Math.round(n / 1e3)) + " KB";
   const paper = f => add(el("span", "paper" + (f.lost ? " lost" : "")), el("b", "", f.name), el("small", "num", f.lost ? "没有传到" : size(f.size)));
   const opened = new Set();
   function bubble(m, waiting) {
-    const n = el("div", "said"), t = m.about && state.tasks.find(x => x.id === m.about), ref = t ? `${game(t.project).name} · ${t.title}` : m.n ? "" : [m.project && game(m.project).name, m.model && nameOf(m.model), m.effort].filter(Boolean).join(" · ");
+    const n = el("div", "said"), t = m.about && state.tasks.find(x => x.id === m.about), ref = t ? `${game(t.project).name} · ${t.title}` : m.n ? "" : [m.project && game(m.project).name, m.model && m.model !== AUTO && nameOf(m.model), m.effort].filter(Boolean).join(" · ");
     if (ref) n.append(el("span", "ref", ref));
     if (m.text) {
       const p = el("p", "", m.text), k = m.text.slice(0, 80) + m.text.length, long = m.text.length > 330 || m.text.split("\n").length > 9;
@@ -618,7 +620,7 @@ img.icon { background: none; }
   function taskView(t) {           // oldest first, like any conversation: the newest sits right above the box
     const out = t.rounds.map((r, i) => {
       const last = i === t.rounds.length - 1, n = el("section", "round");
-      n.append(el("p", "when num", [t.rounds.length > 1 && `第 ${r.n} 轮`, day(r.started), (t.rounds.length > 1 || r.model !== t.model) && who(r)].filter(Boolean).join(" · ")));
+      n.append(el("p", "when num", [t.rounds.length > 1 && `第 ${r.n} 轮`, day(r.started), (t.rounds.length > 1 || r.model !== t.model || r.why) && who(r), r.why && `自动：${r.why}`].filter(Boolean).join(" · ")));
       if (r.text || r.thumbs?.length || r.files?.length) n.append(bubble(r));
       if (r.brief) n.append(fold(t.id + r.n + "b", "总管写的任务说明", el("p", "quote", r.brief)));
       if (last && t.state === "running") {
